@@ -7,4 +7,6 @@ public interface ServerPlayerInterface
     EntityPlayerActionPack getActionPack();
     void invalidateEntityObjectReference();
     boolean isInvalidEntityObject();
+    long getMenuGeneration();
+    boolean isClosingMenu();
 }

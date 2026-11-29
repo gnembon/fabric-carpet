@@ -1,0 +1,622 @@
+// Run in a disposable world. Native workstation fixtures use the existing player-test harness.
+import('tests_player', '_pt_fixture', '_pt_check', '_pt_assert', '_pt_equal',
+    '_pt_command', '_pt_until', '_pt_stable', '_pt_aim', '_pt_ticks', '_pt_events');
+
+_mt_command(command) -> (
+    result = run(command);
+    _pt_assert(result != null && result:2 == null && result:0 > 0,
+        'Menu fixture command failed: ' + command + ', result ' + str(result));
+    result
+);
+
+_mt_action(screen, action, data) -> (
+    result = screen_action(screen, action, data);
+    _pt_equal(result:'status', 'processed', action + ' result ' + str(result));
+    result
+);
+
+_mt_callback_alias(screen, callback) -> screen_callback(screen, callback);
+
+_mt_slot(screen, inventory_slot) -> (
+    entry = first(screen_property(screen, 'slots'),
+        _:'player_inventory' && _:'inventory_slot' == inventory_slot);
+    _pt_assert(entry != null, 'Missing player inventory slot ' + inventory_slot);
+    entry:'index'
+);
+
+_mt_section(screen, section) -> (
+    entry = first(screen_property(screen, 'slots'), _:'section' == section);
+    _pt_assert(entry != null, 'Missing menu section ' + section);
+    entry:'index'
+);
+
+_mt_count(p, item) ->
+    reduce(inventory_get(p), _a + if(_ != null && _:0 == item, _:1, 0), 0);
+
+_mt_learn(p, recipe) -> (
+    s = current_screen(p);
+    if(first(screen_property(s, 'recipes'), _:'recipe' == recipe) == null,
+        _mt_command('recipe give ' + (p ~ 'command_name') + ' ' + recipe);
+        put(global_mt_recipes, null, recipe)
+    );
+    _pt_assert(first(screen_property(s, 'recipes'), _:'recipe' == recipe) != null,
+        'Fixture recipe is not available: ' + recipe)
+);
+
+menu_tests_cleanup() -> _pt_check(_() -> (
+    if(type(global_mt_player) != 'entity', return());
+    p = global_mt_player;
+    s = current_screen(p);
+    screen_callback(s, null);
+    close_screen(s);
+    for(global_mt_entities, if(!query(_, 'removed'), modify(_, 'remove')));
+    for(global_mt_recipes, _mt_command('recipe take ' + (p ~ 'command_name') + ' ' + _));
+    modify(p, 'xp_level', global_mt_levels);
+    modify(p, 'xp_progress', global_mt_progress);
+    global_mt_player = null
+));
+
+_mt_fixture(p, origin, check) -> (
+    _pt_check(_(outer(p)) -> close_screen(current_screen(p)));
+    _pt_fixture(p, origin, _(outer(p), outer(check)) -> (
+        _pt_check(_(outer(p)) -> (
+            global_mt_player = p;
+            global_mt_entities = [];
+            global_mt_recipes = [];
+            global_mt_levels = p ~ 'xp_level';
+            global_mt_progress = p ~ 'xp_progress'
+        ));
+        result = try([true, call(check)], 'exception', [false, str(_)]);
+        menu_tests_cleanup();
+        if(!result:0, throw(result:1));
+        result:1
+    ))
+);
+
+_mt_open(p, origin, block_type, menu_type) -> (
+    target = origin + [0, 1, 2];
+    _pt_check(_(outer(target), outer(block_type)) -> (
+        set(target + [0, -1, 0], 'stone');
+        set(target, block_type)
+    ));
+    _pt_aim(p, target + [0.5, 0.5, 0.5]);
+    _pt_stable('workstation target', _(outer(p), outer(target)) ->
+        type(query(p, 'trace')) == 'block' && pos(query(p, 'trace')) == target);
+    _pt_command(p, 'use once');
+    _pt_until('native ' + menu_type + ' menu', _(outer(p), outer(menu_type)) ->
+        screen_property(current_screen(p), 'type') == menu_type);
+    task_dock(current_screen(p))
+);
+
+menu_tests(p, origin) -> [
+    // These cases intentionally call menu/inventory APIs from the suite's task, without task_dock.
+    ['menu inventory calls automatically dock from a task', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> (
+            s = current_screen(p);
+            slot = _mt_slot(s, 0);
+            marker = 'menu_auto_dock_' + str(time());
+            tag = nbt(str('{id:"minecraft:stone",count:3,components:{"minecraft:custom_data":{menu_auto_dock:"%s"}}}', marker));
+            inventory_set(s, slot, 3, 'stone', tag);
+            _pt_equal(inventory_size(s), screen_property(s, 'slot_count') + 1, 'task inventory size');
+            _pt_assert(inventory_has_items(s), 'task inventory is unexpectedly empty');
+            _pt_equal(inventory_find(s, 'stone'), slot, 'task inventory find');
+            _pt_assert(inventory_remove(s, 'stone', 1), 'task inventory removal failed');
+            _pt_equal(inventory_get(s, slot):1, 2, 'task inventory count');
+            dropped = drop_item(s, slot, 1);
+            // Other world/entity APIs still use their own threading contract.
+            _pt_check(_(outer(p), outer(marker), outer(dropped)) -> (
+                items = filter(entity_area('item', p, [4, 4, 4]),
+                    parse_nbt(query(_, 'item'):2):'components':'minecraft:custom_data':'menu_auto_dock' == marker);
+                for(items, put(global_mt_entities, null, _));
+                _pt_equal(dropped, 1, 'task drop result');
+                _pt_equal(length(items), 1, 'task dropped entity')
+            ));
+            _pt_equal(inventory_get(s, slot):1, 1, 'task count after dropping');
+            inventory_set(s, slot, 0);
+            _pt_assert(!inventory_has_items(s), 'task inventory was not cleared')
+        ))
+    ],
+    ['menu callbacks and lifecycle automatically dock from a task', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> (
+            s = current_screen(p);
+            _pt_assert(bool(s), 'task screen truth value');
+            slot = _mt_slot(s, 0);
+            inventory_set(s, slot, 2, 'stone');
+            seen = [];
+            screen_callback(s, _(screen, who, action, data, outer(seen)) ->
+                if(action == 'pickup', put(seen, null, data:'slot'); 'cancel'));
+            result = screen_action(s, 'pickup', {'slot' -> slot});
+            _pt_equal(result:'status', 'cancelled', 'task action cancellation');
+            _pt_check(_(outer(seen), outer(slot)) -> _pt_equal(seen, [slot], 'task callback'));
+            screen_callback(s, null);
+            _mt_action(s, 'pickup', {'slot' -> slot});
+            _pt_equal(screen_property(s, 'cursor'):1, 2, 'task cursor');
+            _pt_equal(length(parse_nbt(encode_nbt(s))), screen_property(s, 'slot_count'), 'task screen NBT');
+            _pt_assert(close_screen(s), 'task close failed');
+            _pt_assert(!bool(s) && !screen_property(s, 'open'), 'task closed handle stayed active');
+            created = create_screen(p, 'furnace', 'Automatic docking');
+            screen_property(created, 'cook_progress', 7);
+            _pt_equal(screen_property(created, 'cook_progress'), 7, 'task property round trip');
+            _pt_assert(close_screen(created), 'task synthetic screen did not close')
+        ))
+    ],
+    ['menu inventory docking supports the explicit default type', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> (
+            s = current_screen(p);
+            slot = _mt_slot(s, 0);
+            inventory_set(null, s, slot, 2, 'dirt');
+            _pt_equal(inventory_size(null, s), inventory_size(s), 'default-type screen size');
+            _pt_assert(inventory_has_items(null, s), 'default-type screen contents');
+            _pt_equal(inventory_get(null, s, slot):1, 2, 'default-type screen stack');
+            _pt_equal(inventory_find(null, s, 'dirt'), slot, 'default-type screen find');
+            _pt_assert(inventory_remove(null, s, 'dirt', 2), 'default-type screen removal');
+            _pt_equal(drop_item(null, s, slot, 1), 0, 'default-type empty drop')
+        ))
+    ],
+    ['non-menu inventory reads retain their existing task behavior', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(origin)) -> (
+            location = origin + [1, 1, 1];
+            _pt_check(_(outer(location)) -> (
+                set(location, 'barrel');
+                inventory_set(location, 0, 2, 'dirt')
+            ));
+            // Read a loaded, stationary fixture with no concurrent inventory writers.
+            _pt_equal(inventory_size(location), 27, 'task block inventory size');
+            _pt_equal(inventory_get(location, 0):1, 2, 'task block inventory contents');
+            _pt_check(_(outer(location)) -> (
+                inventory_set(location, 0, 0);
+                _pt_assert(!inventory_has_items(location), 'block inventory was not emptied')
+            ))
+        ))
+    ],
+    ['menu docking preserves catchable Scarpet exceptions', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> (
+            s = current_screen(p);
+            caught = try((create_screen(p, 'scarpet_tests:missing_screen', 'Invalid'); false), 'unknown_screen', true);
+            _pt_assert(caught, 'automatic docking lost unknown_screen');
+            caught = try((inventory_set(s, _mt_slot(s, 0), 1, 'scarpet_tests:missing_item'); false), 'unknown_item', true);
+            _pt_assert(caught, 'automatic docking lost unknown_item');
+            caught = try((task_dock(create_screen(p, 'scarpet_tests:missing_screen', 'Invalid')); false), 'unknown_screen', true);
+            _pt_assert(caught, 'explicit docking lost unknown_screen');
+            _pt_assert(s == current_screen(p), 'failed operations changed the active menu')
+        ))
+    ],
+    ['menu default block activation emits once after the menu opens', _(outer(p), outer(origin)) ->
+        for([
+            ['crafting_table', null, 'crafting'], ['crafting_table', 'stone', 'crafting'],
+            ['chest', null, 'generic_9x3'], ['chest', 'stone', 'generic_9x3']
+        ],
+            variant = _;
+            _mt_fixture(p, origin, _(outer(p), outer(origin), outer(variant)) -> (
+                _pt_check(_(outer(p), outer(variant)) ->
+                    if(variant:1 != null, inventory_set(p, 0, 1, variant:1)));
+                seen = [];
+                _pt_events({
+                    'player_interacts_with_block' -> _(who, hand, clicked, face, hit, outer(seen)) ->
+                        put(seen, null, [who ~ 'uuid', hand, pos(clicked), screen_property(current_screen(who), 'type')])
+                }, _(outer(p), outer(origin), outer(variant), outer(seen)) -> (
+                    _mt_open(p, origin, variant:0, variant:2);
+                    _pt_ticks(2);
+                    _pt_check(_(outer(p), outer(origin), outer(variant), outer(seen)) ->
+                        _pt_equal(seen, [[p ~ 'uuid', 'mainhand', origin + [0, 1, 2], variant:2]],
+                            'post-activation event for ' + str(variant)))
+                ))
+            ))
+        )
+    ],
+    ['menu block activation keeps item-specific and item-use events singular', _(outer(p), outer(origin)) ->
+        for([
+            ['flower_pot', 'oak_sapling', 'potted_oak_sapling', 0.15],
+            ['copper_block', 'honeycomb', 'waxed_copper_block', 0.5]
+        ],
+            variant = _;
+            _mt_fixture(p, origin, _(outer(p), outer(origin), outer(variant)) -> (
+                target = origin + [0, 1, 2];
+                _pt_check(_(outer(p), outer(target), outer(variant)) -> (
+                    set(target + [0, -1, 0], 'stone');
+                    set(target, variant:0);
+                    inventory_set(p, 0, 1, variant:1)
+                ));
+                _pt_aim(p, target + [0.5, variant:3, 0.5]);
+                _pt_stable('item interaction target', _(outer(p), outer(target)) ->
+                    type(query(p, 'trace')) == 'block' && pos(query(p, 'trace')) == target);
+                seen = [];
+                _pt_events({
+                    'player_interacts_with_block' -> _(who, hand, clicked, face, hit, outer(seen)) ->
+                        put(seen, null, [who ~ 'uuid', hand, pos(clicked), str(clicked)])
+                }, _(outer(p), outer(target), outer(variant), outer(seen)) -> (
+                    _pt_command(p, 'use once');
+                    _pt_until('block item use', _(outer(target), outer(variant)) -> str(block(target)) == variant:2);
+                    _pt_ticks(2);
+                    _pt_check(_(outer(p), outer(target), outer(variant), outer(seen)) ->
+                        _pt_equal(seen, [[p ~ 'uuid', 'mainhand', target, variant:2]],
+                            'post-activation event for ' + str(variant)))
+                ))
+            ))
+        )
+    ],
+    ['menu current inventory exposes the 2x2 grid without opening a GUI', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            s = current_screen(p);
+            _pt_equal(screen_property(s, 'type'), 'inventory', 'default menu');
+            _pt_assert(s == current_screen(p), 'repeated handles identify different menus');
+            _pt_assert(screen_property(s, 'open') && screen_property(s, 'valid'), 'inventory menu is not active');
+            _pt_equal(screen_property(s, 'container_id'), 0, 'inventory container ID');
+            grid = screen_property(s, 'crafting_grid');
+            _pt_equal([grid:'width', grid:'height', length(grid:'slots')], [2, 2, 4], 'inventory grid');
+            _pt_equal(inventory_size(s), screen_property(s, 'slot_count') + 1, 'cursor inventory slot');
+            put(grid, 'width', 99);
+            _pt_equal(screen_property(s, 'crafting_grid'):'width', 2, 'grid snapshot isolation')
+        )))
+    ],
+    ['menu slots map player inventory and cursor stacks', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            inventory_set(p, 0, 4, 'stone');
+            s = current_screen(p);
+            from = _mt_slot(s, 0);
+            to = _mt_slot(s, 1);
+            _pt_equal(inventory_get(s, from):1, 4, 'source stack');
+            _mt_action(s, 'pickup', {'slot' -> from});
+            _mt_action(s, 'pickup', {'slot' -> to, 'button' -> 1});
+            _pt_equal(inventory_get(p, 1):1, 1, 'right-click deposit');
+            _pt_equal(screen_property(s, 'cursor'):1, 3, 'remaining cursor stack');
+            _pt_equal(inventory_get(s, -1), screen_property(s, 'cursor'), 'cursor aliases')
+        )))
+    ],
+    ['menu quick craft distributes real cursor items', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            inventory_set(p, 0, 4, 'stone');
+            s = current_screen(p);
+            _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)});
+            _mt_action(s, 'quick_craft', {'slot' -> null, 'quick_craft_stage' -> 0});
+            _mt_action(s, 'quick_craft', {'slot' -> _mt_slot(s, 1), 'quick_craft_stage' -> 1});
+            _mt_action(s, 'quick_craft', {'slot' -> _mt_slot(s, 2), 'quick_craft_stage' -> 1});
+            _mt_action(s, 'quick_craft', {'slot' -> null, 'quick_craft_stage' -> 2});
+            _pt_equal([inventory_get(p, 1):1, inventory_get(p, 2):1], [2, 2], 'drag distribution');
+            _pt_equal(screen_property(s, 'cursor'), null, 'drag cursor')
+        )))
+    ],
+    ['menu callback cancels clicks and may detach during notification', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            inventory_set(p, 0, 2, 'stone');
+            s = current_screen(p);
+            slot = _mt_slot(s, 0);
+            seen = [];
+            screen_callback(s, _(screen, who, action, data, outer(seen)) -> (
+                if(action == 'pickup',
+                    put(data, 'test', true);
+                    put(seen, null, data:'slot');
+                    screen_callback(screen, null);
+                    'cancel'
+                )
+            ));
+            _pt_equal(screen_action(s, 'pickup', {'slot' -> slot}):'status', 'cancelled', 'cancelled status');
+            _pt_equal(seen, [slot], 'click callback count');
+            _pt_equal(inventory_get(p, 0):1, 2, 'cancelled source stack');
+            _mt_action(s, 'pickup', {'slot' -> slot});
+            _pt_equal(seen, [slot], 'detached callback count');
+            _pt_equal(screen_property(s, 'cursor'):1, 2, 'uncancelled cursor')
+        )))
+    ],
+    ['menu callback replacement uses the app and menu identity', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            inventory_set(p, 0, 1, 'stone');
+            first_screen = current_screen(p);
+            second_screen = current_screen(p);
+            seen = [];
+            screen_callback(first_screen, _(s, who, action, data, outer(seen)) ->
+                if(action == 'pickup', put(seen, null, 'old')));
+            screen_callback(second_screen, _(s, who, action, data, outer(seen)) ->
+                if(action == 'pickup', put(seen, null, 'new')));
+            slot = _mt_slot(first_screen, 0);
+            _mt_action(first_screen, 'pickup', {'slot' -> slot});
+            _pt_equal(seen, ['new'], 'replaced callback');
+            screen_callback(current_screen(p), null);
+            _mt_action(second_screen, 'pickup', {'slot' -> slot});
+            _pt_equal(seen, ['new'], 'callback removal through a fresh handle')
+        )))
+    ],
+    ['menu stale state rejects an outdated decision', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            s = current_screen(p);
+            state = screen_property(s, 'state_id');
+            inventory_set(p, 0, 1, 'stone');
+            result = screen_action(s, 'pickup', {'slot' -> _mt_slot(s, 0), 'state_id' -> state});
+            _pt_equal([result:'status', result:'reason'], ['rejected', 'stale_state'], 'stale inventory state');
+            _pt_equal(inventory_get(p, 0):1, 1, 'unchanged source');
+            _pt_equal(screen_property(s, 'cursor'), null, 'unchanged cursor')
+        )))
+    ],
+    ['menu created screen callbacks survive argument rebinding', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            s = create_screen(p, 'generic_9x1', 'Callback alias fixture');
+            inventory_set(s, 0, 1, 'stone');
+            seen = [];
+            _mt_callback_alias(s, _(screen, who, action, data, outer(seen)) ->
+                if(action == 'pickup', put(seen, null, data:'slot')));
+            _mt_action(s, 'pickup', {'slot' -> 0});
+            _pt_equal(seen, [0], 'created-screen callback through an alias');
+            _pt_equal(screen_property(s, 'cursor'):0, 'stone', 'alias pickup')
+        )))
+    ],
+    ['menu callback can replace itself through its screen argument', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            inventory_set(p, 0, 1, 'stone');
+            s = current_screen(p);
+            seen = [];
+            screen_callback(s, _(screen, who, action, data, outer(seen)) -> (
+                if(action == 'pickup',
+                    put(seen, null, 'first');
+                    screen_callback(screen, _(screen, who, action, data, outer(seen)) ->
+                        if(action == 'pickup', put(seen, null, 'second')))
+                )
+            ));
+            slot = _mt_slot(s, 0);
+            _mt_action(s, 'pickup', {'slot' -> slot});
+            _mt_action(s, 'pickup', {'slot' -> slot});
+            _pt_equal(seen, ['first', 'second'], 'callback replacement through a rebound handle')
+        )))
+    ],
+    ['menu native chest transfer and stale handles', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            old_inventory = task_dock(current_screen(p));
+            s = _mt_open(p, origin, 'chest', 'generic_9x3');
+            _pt_check(_(outer(p), outer(origin), outer(s), outer(old_inventory)) -> (
+                inventory_set(origin + [0, 1, 2], 0, 5, 'stone');
+                _mt_action(s, 'quick_move', {'slot' -> 0});
+                _pt_equal(_mt_count(p, 'stone'), 5, 'chest transfer');
+                _pt_equal(inventory_get(origin + [0, 1, 2], 0), null, 'chest source');
+                _pt_assert(close_screen(s), 'chest did not close');
+                current = current_screen(p);
+                _pt_assert(current != old_inventory, 'old inventory handle was revived');
+                _pt_equal(screen_action(old_inventory, 'pickup', {'slot' -> 0}):'reason', 'stale_screen', 'stale handle');
+                _pt_assert(!close_screen(s) && current == current_screen(p), 'stale close changed the current menu')
+            ))
+        ))
+    ],
+    ['menu closing in a click callback does not consume the clicked stack', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            s = _mt_open(p, origin, 'chest', 'generic_9x3');
+            _pt_check(_(outer(p), outer(origin), outer(s)) -> (
+                inventory_set(origin + [0, 1, 2], 0, 3, 'stone');
+                screen_callback(s, _(screen, who, action, data) ->
+                    if(action == 'pickup', close_screen(screen)));
+                result = screen_action(s, 'pickup', {'slot' -> 0});
+                _pt_equal(result:'status', 'cancelled', 'closed-during-click status');
+                _pt_equal(inventory_get(origin + [0, 1, 2], 0):1, 3, 'stack in closed chest');
+                _pt_equal(_mt_count(p, 'stone'), 0, 'no stale pickup')
+            ))
+        ))
+    ],
+    ['menu 2x2 slot crafting consumes ingredients', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            modify(p, 'gamemode', 'survival');
+            s = current_screen(p);
+            _mt_learn(p, 'crafting_table');
+            inventory_set(p, 0, 4, 'oak_planks');
+            grid = screen_property(s, 'crafting_grid');
+            _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)});
+            for(grid:'slots', _mt_action(s, 'pickup', {'slot' -> _, 'button' -> 1}));
+            _pt_equal(inventory_get(s, grid:'result_slot'):0, 'crafting_table', '2x2 result');
+            _mt_action(s, 'quick_move', {'slot' -> grid:'result_slot'});
+            _pt_equal(_mt_count(p, 'crafting_table'), 1, 'crafted table');
+            _pt_equal(_mt_count(p, 'oak_planks'), 0, 'consumed planks');
+            _pt_assert(all(grid:'slots', inventory_get(s, _) == null), 'ingredients remained in the grid')
+        )))
+    ],
+    ['menu recipe book crafts multiple items in the hidden 2x2 grid', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            modify(p, 'gamemode', 'survival');
+            s = current_screen(p);
+            _mt_learn(p, 'crafting_table');
+            inventory_set(p, 0, 8, 'oak_planks');
+            seen = [];
+            screen_callback(s, _(screen, who, action, data, outer(seen)) ->
+                if(action == 'select_recipe', put(seen, null, [data:'recipe', data:'craft_all'])));
+            _mt_action(s, 'select_recipe', {'recipe' -> 'crafting_table', 'craft_all' -> true});
+            _pt_equal(seen, [['crafting_table', true]], 'recipe callback');
+            _mt_action(s, 'quick_move', {'slot' -> screen_property(s, 'crafting_grid'):'result_slot'});
+            _pt_equal(_mt_count(p, 'crafting_table'), 2, 'batch crafting output');
+            _pt_equal(_mt_count(p, 'oak_planks'), 0, 'batch crafting ingredients')
+        )))
+    ],
+    ['menu recipe selection without ingredients does not create items', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            modify(p, 'gamemode', 'survival');
+            s = current_screen(p);
+            _mt_learn(p, 'crafting_table');
+            _mt_action(s, 'select_recipe', {'recipe' -> 'crafting_table'});
+            _pt_equal(inventory_get(s, screen_property(s, 'crafting_grid'):'result_slot'), null, 'unavailable recipe result');
+            _pt_assert(!inventory_has_items(p), 'recipe selection created ingredients')
+        )))
+    ],
+    ['menu recipe cancellation leaves the inventory unchanged', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            s = current_screen(p);
+            _mt_learn(p, 'crafting_table');
+            inventory_set(p, 0, 4, 'oak_planks');
+            before = inventory_get(s);
+            screen_callback(s, _(screen, who, action, data) -> if(action == 'select_recipe', 'cancel'));
+            _pt_equal(screen_action(s, 'select_recipe', {'recipe' -> 'crafting_table'}):'status', 'cancelled', 'recipe cancellation');
+            _pt_equal(inventory_get(s), before, 'cancelled recipe contents')
+        )))
+    ],
+    ['menu closing inventory returns grid ingredients and the cursor', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            s = current_screen(p);
+            inventory_set(p, 0, 4, 'oak_planks');
+            inventory_set(p, 1, 2, 'stone');
+            _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)});
+            _mt_action(s, 'pickup', {'slot' -> screen_property(s, 'crafting_grid'):'slots':0});
+            _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 1)});
+            seen = [];
+            screen_callback(s, _(screen, who, action, data, outer(seen)) ->
+                if(action == 'close', put(seen, null, close_screen(screen))));
+            _pt_assert(close_screen(s), 'inventory close failed');
+            _pt_equal(seen, [false], 'recursive close');
+            _pt_equal(_mt_count(p, 'oak_planks'), 4, 'returned grid ingredients');
+            _pt_equal(_mt_count(p, 'stone'), 2, 'returned cursor');
+            _pt_assert(!screen_property(s, 'open'), 'closed inventory handle stayed active')
+        )))
+    ],
+    ['menu recipe selection honors the player recipe event', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> (
+            s = task_dock(current_screen(p));
+            _pt_check(_(outer(p)) -> (
+                _mt_learn(p, 'crafting_table');
+                inventory_set(p, 0, 4, 'oak_planks')
+            ));
+            seen = [];
+            _pt_events({
+                'player_chooses_recipe' -> _(who, recipe, all, outer(seen)) ->
+                    (put(seen, null, [recipe, all]); 'cancel')
+            }, _(outer(p), outer(s), outer(seen)) -> _pt_check(_(outer(p), outer(s), outer(seen)) -> (
+                result = screen_action(s, 'select_recipe', {'recipe' -> 'crafting_table'});
+                _pt_equal(result:'status', 'cancelled', 'player recipe event cancellation');
+                _pt_equal(seen, [['crafting_table', false]], 'player recipe events');
+                _pt_equal(_mt_count(p, 'oak_planks'), 4, 'cancelled recipe ingredients')
+            )))
+        ))
+    ],
+    ['menu recipe book respects the 2x2 and 3x3 grid sizes', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            table = _mt_open(p, origin, 'crafting_table', 'crafting');
+            _pt_check(_(outer(p), outer(table)) -> (
+                _mt_learn(p, 'chest');
+                close_screen(table);
+                inventory_set(p, 0, 8, 'oak_planks');
+                result = screen_action(current_screen(p), 'select_recipe', {'recipe' -> 'chest'});
+                _pt_equal(result:'status', 'rejected', '3x3 recipe in inventory');
+                _pt_equal(_mt_count(p, 'oak_planks'), 8, 'rejected recipe ingredients')
+            ));
+            table = _mt_open(p, origin, 'crafting_table', 'crafting');
+            _pt_check(_(outer(p), outer(table)) -> (
+                grid = screen_property(table, 'crafting_grid');
+                _pt_equal([grid:'width', grid:'height'], [3, 3], 'table dimensions');
+                _mt_action(table, 'select_recipe', {'recipe' -> 'chest'});
+                _mt_action(table, 'quick_move', {'slot' -> grid:'result_slot'});
+                _pt_equal(_mt_count(p, 'chest'), 1, '3x3 crafting output');
+                _pt_equal(_mt_count(p, 'oak_planks'), 0, '3x3 consumed ingredients')
+            ))
+        ))
+    ],
+    ['menu crafting preserves bucket remainders', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            s = _mt_open(p, origin, 'crafting_table', 'crafting');
+            _pt_check(_(outer(p), outer(s)) -> (
+                _mt_learn(p, 'cake');
+                modify(p, 'gamemode', 'survival');
+                loop(3, inventory_set(p, _, 1, 'milk_bucket'));
+                inventory_set(p, 3, 2, 'sugar');
+                inventory_set(p, 4, 1, 'egg');
+                inventory_set(p, 5, 3, 'wheat');
+                _mt_action(s, 'select_recipe', {'recipe' -> 'cake'});
+                _mt_action(s, 'pickup', {'slot' -> screen_property(s, 'crafting_grid'):'result_slot'});
+                _pt_equal(screen_property(s, 'cursor'):0, 'cake', 'cake output');
+                close_screen(s);
+                _pt_equal(_mt_count(p, 'bucket'), 3, 'crafting remainders');
+                _pt_equal(_mt_count(p, 'cake'), 1, 'returned cake');
+                _pt_equal(_mt_count(p, 'milk_bucket'), 0, 'consumed milk')
+            ))
+        ))
+    ],
+    ['menu stonecutter options and cancellable buttons use native recipes', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            s = _mt_open(p, origin, 'stonecutter', 'stonecutter');
+            _pt_check(_(outer(p), outer(s)) -> (
+                inventory_set(p, 0, 1, 'stone');
+                _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)});
+                _mt_action(s, 'pickup', {'slot' -> _mt_section(s, 'input')});
+                options = screen_property(s, 'recipes');
+                choice = first(options, first(_:'result', _:0 == 'stone_bricks') != null);
+                _pt_assert(choice != null, 'stone-brick option missing');
+                screen_callback(s, _(screen, who, action, data) -> if(action == 'button', 'cancel'));
+                _pt_equal(screen_action(s, 'button', {'button' -> choice:'button'}):'status', 'cancelled', 'button cancellation');
+                _pt_equal(inventory_get(s, _mt_section(s, 'result')), null, 'cancelled button output');
+                screen_callback(s, null);
+                _mt_action(s, 'button', {'button' -> choice:'button'});
+                _mt_action(s, 'quick_move', {'slot' -> _mt_section(s, 'result')});
+                _pt_equal(_mt_count(p, 'stone_bricks'), 1, 'stonecutter output');
+                _pt_equal(_mt_count(p, 'stone'), 0, 'stonecutter input')
+            ))
+        ))
+    ],
+    ['menu anvil rename charges the native experience cost', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            s = _mt_open(p, origin, 'anvil', 'anvil');
+            _pt_check(_(outer(p), outer(s)) -> (
+                inventory_set(p, 0, 1, 'iron_sword');
+                _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)});
+                _mt_action(s, 'pickup', {'slot' -> _mt_section(s, 'input')});
+                screen_callback(s, _(screen, who, action, data) -> if(action == 'rename', 'cancel'));
+                _pt_equal(screen_action(s, 'rename', {'name' -> 'Scarpet blade'}):'status', 'cancelled', 'rename cancellation');
+                screen_callback(s, null);
+                _mt_action(s, 'rename', {'name' -> 'Scarpet blade'});
+                _pt_equal(screen_property(s, 'level_cost'), 1, 'rename cost');
+                modify(p, 'xp_level', 2);
+                modify(p, 'gamemode', 'survival');
+                _mt_action(s, 'pickup', {'slot' -> _mt_section(s, 'result')});
+                _pt_equal(str(item_display_name(screen_property(s, 'cursor'))), 'Scarpet blade', 'renamed item');
+                _pt_equal(p ~ 'xp_level', 1, 'paid experience level')
+            ))
+        ))
+    ],
+    ['menu rejects invalid beacon effects without disconnecting the player', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            s = _mt_open(p, origin, 'beacon', 'beacon');
+            _pt_check(_(outer(p), outer(s)) -> (
+                inventory_set(p, 0, 1, 'emerald');
+                _mt_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)});
+                _mt_action(s, 'pickup', {'slot' -> 0});
+                result = screen_action(s, 'beacon_effects', {'primary' -> 'strength', 'secondary' -> 'haste'});
+                _pt_equal(result:'status', 'rejected', 'invalid beacon combination');
+                _pt_equal(inventory_get(s, 0):1, 1, 'beacon payment after rejection');
+                _pt_assert(player(p ~ 'name') == p && screen_property(s, 'open'), 'beacon action disconnected the player')
+            ))
+        ))
+    ],
+    ['menu merchant selection and result clicks use native payment and offer counts', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            villager = task_dock(
+                entity = spawn('villager', origin + [0.5, 0, 2.5],
+                    '{NoAI:1b,NoGravity:1b,Silent:1b,VillagerData:{type:"minecraft:plains",profession:"minecraft:farmer",level:2},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:1},uses:0,maxUses:3,xp:0,rewardExp:0b,priceMultiplier:0.0f}]}}');
+                put(global_mt_entities, null, entity);
+                entity
+            );
+            _pt_aim(p, origin + [0.5, 1, 2.5]);
+            _pt_stable('villager target', _(outer(p), outer(villager)) -> query(p, 'trace') == villager);
+            _pt_command(p, 'use once');
+            _pt_until('merchant menu', _(outer(p)) -> screen_property(current_screen(p), 'type') == 'merchant');
+            _pt_check(_(outer(p)) -> (
+                s = current_screen(p);
+                offers = screen_property(s, 'trades');
+                _pt_equal(length(offers), 1, 'fixture trade count');
+                _pt_equal([offers:0:'buy':0, offers:0:'buy':1], ['emerald', 1], 'adjusted payment');
+                inventory_set(p, 0, 3, 'emerald');
+                screen_callback(s, _(screen, who, action, data) -> if(action == 'select_trade', 'cancel'));
+                _pt_equal(screen_action(s, 'select_trade', {'trade' -> 0}):'status', 'cancelled', 'trade selection cancellation');
+                _pt_equal(inventory_get(s, 0), null, 'cancelled payment input');
+                screen_callback(s, null);
+                _mt_action(s, 'select_trade', {'trade' -> 0});
+                _mt_action(s, 'pickup', {'slot' -> _mt_section(s, 'result')});
+                _pt_equal(screen_property(s, 'cursor'):0, 'bread', 'trade output');
+                _pt_equal(screen_property(s, 'trades'):0:'uses', 1, 'offer use count');
+                close_screen(s);
+                _pt_equal(_mt_count(p, 'emerald'), 2, 'remaining emeralds');
+                _pt_equal(_mt_count(p, 'bread'), 1, 'purchased bread')
+            ))
+        ))
+    ],
+    ['menu survival clone and spectator actions are rejected', _(outer(p), outer(origin)) ->
+        _mt_fixture(p, origin, _(outer(p)) -> _pt_check(_(outer(p)) -> (
+            inventory_set(p, 0, 1, 'stone');
+            modify(p, 'gamemode', 'survival');
+            s = current_screen(p);
+            _pt_equal(screen_action(s, 'clone', {'slot' -> _mt_slot(s, 0)}):'status', 'rejected', 'survival clone');
+            _pt_equal(screen_property(s, 'cursor'), null, 'survival clone cursor');
+            modify(p, 'gamemode', 'spectator');
+            s = current_screen(p);
+            _pt_equal(screen_action(s, 'pickup', {'slot' -> _mt_slot(s, 0)}):'reason', 'spectator', 'spectator action')
+        )))
+    ]
+];

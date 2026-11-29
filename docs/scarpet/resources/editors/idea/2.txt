@@ -23,6 +23,7 @@ create_explosion
 create_marker
 create_screen
 current_dimension
+current_screen
 day_time
 delete_file
 destroy
@@ -102,6 +103,8 @@ scoreboard_add
 scoreboard_remove
 scoreboard_display
 scoreboard_property
+screen_action
+screen_callback
 screen_property
 tag_matches
 team_add

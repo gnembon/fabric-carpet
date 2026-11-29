@@ -187,6 +187,36 @@ Be mindful, that docking the task means that the tick execution will be delayed 
 This will synchronize your task with other tasks using `task_dock`, but if you should be using `synchronize` to
 synchronize tasks without locking the main thread.
 
+Return values and Scarpet exceptions from `task_dock` are passed back to the calling task.
+
+#### Functions with automatic docking
+
+The following functions explicitly dock all or part of their work onto the server thread when called from a task.
+The task waits for that work to finish; calls already on the server thread execute directly.
+
+| Function | Automatically docked work |
+|---|---|
+| `set(...)` | Block-state changes and block-entity NBT updates. Argument processing, initial block reads and the no-change check happen before docking. |
+| `without_updates(expr)` | Evaluating `expr` with block updates suppressed. If updates are already suppressed in the current context, it is a pass-through. |
+| `plop(...)` | Feature or structure placement. The no-argument `plop()` catalogue query does not dock. |
+| `reload_chunk(...)` | Refreshing the chunk for clients, after resolving the position. |
+| `set_structure(...)` | Structure metadata and chunk-reference updates, after resolving the position and structure type. |
+| `create_datapack(...)` | Datapack creation, installation and resource reload, after the initial name, data and path checks. |
+| `current_screen(...)`, `create_screen(...)`, `close_screen(...)`, `screen_action(...)`, `screen_callback(...)` | The function body, including player/menu lookup and validation. |
+| `screen_property(...)` | Live property reads and property writes. Cached `name`, `type` and `player` reads stay on the caller's thread. `open` performs its own live check, but needs no docking for a handle already known to be closed. |
+| `inventory_size(...)`, `inventory_has_items(...)`, `inventory_get(...)`, `inventory_set(...)`, `inventory_find(...)`, `inventory_remove(...)`, `drop_item(...)` | The function body, including lookup and validation, **only when the inventory argument is a screen value**. This also supports a leading `null` inventory type. |
+| `bool(screen)` | Checking whether the screen is still active. Implicit screen truth-value checks, such as `if(screen, ...)`, behave the same way. Handles already known to be closed need no docking. |
+| `encode_nbt(...)` | Snapshotting live screen values encountered during encoding, including screens inside lists or maps. Other values and already-known closed screens do not require this dispatch. |
+
+Automatic docking does not make the whole surrounding expression thread-safe. Arguments are normally evaluated
+on the caller's thread, and some functions perform preparation before docking, as noted above. Use `task_dock(...)`
+to include that preparation and group dependent reads and changes into one server-thread operation.
+
+Block, coordinate, entity, equipment and ender-chest inventory calls are not automatically docked as whole operations.
+Minecraft may internally wait for server-thread chunk access; that is separate from the explicit docking listed here.
+Likewise, `schedule(...)` queues a later callback rather than docking and waiting, and `game_tick(...)` rejects calls
+from task threads.
+
 
 * * *
 

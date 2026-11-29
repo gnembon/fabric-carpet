@@ -22,6 +22,12 @@ their equipment inventory, the equipment is returned by default (`null` type).
 If that's confusing see examples under `inventory_size` on how to access inventories. All other `inventory_...()` functions 
 use the same scheme.
 
+When their inventory argument is a screen value, `inventory_size`, `inventory_has_items`, `inventory_get`,
+`inventory_set`, `inventory_find`, `inventory_remove` and `drop_item` automatically dock calls from tasks onto the
+server thread, including lookup and validation. This also supports a leading `null` inventory type.
+The calling task waits for the result or error; calls already on the server thread execute directly.
+
+Block, coordinate, entity, equipment and ender-chest arguments are not automatically docked.
  
  If the entity or a block doesn't have 
 an inventory, all API functions typically do nothing and return null.
@@ -196,12 +202,140 @@ inventory_drop(x,y,z, 0) => 64 // removed and spawned in the world a full stack 
 
 ## Screens
 
-A screen is a value type used to open screens for a player and interact with them.
-For example, this includes the chest inventory gui, the crafting table gui and many more.
+A screen value represents a player's server-side menu, such as an inventory, chest or crafting table.
+It can refer to an existing menu or one created by a script.
+
+The menu functions below automatically dock calls from tasks onto the server thread when they access live menu
+state, and wait for the result or error. 
+ Reading cached `name`, `type` or `player` properties does not
+dock.
+
+Short container and workstation snippets below assume the relevant menu is already open; closing it to type a chat
+command changes the current menu. The event-based examples under **Screen example scripts** run after a normal
+interaction opens the relevant menu.
+
+### `current_screen(player)`
+
+Returns a screen value for the online player's current server-side menu, without opening or replacing it.
+When no container is open, this is the player's `inventory` menu, including equipment and the **2x2 crafting grid**.
+That menu is available even when the client is not displaying its inventory GUI.
+
+Screen values compare equal when they refer to the same player and menu session. A handle becomes stale when the
+menu is closed or replaced, or the player disconnects or respawns. Reopening the same container does not revive
+old handles. `screen_property(screen, 'open')` tests whether the handle is still active, not whether a client GUI
+is visible.
+
+Use the screen in `inventory_get`, `inventory_size` and other inventory functions. Screen slot indices differ from
+player inventory indices; `screen_property(screen, 'slots')` describes the mapping. The extra final inventory slot
+is the cursor stack, accessible with `inventory_get(screen, -1)`.
+
+For example, find the menu slot corresponding to the player's first hotbar slot rather than assuming it is slot 0:
+
+<pre>
+s = current_screen(player());
+slot = first(screen_property(s, 'slots'),
+    _:'player_inventory' && _:'inventory_slot' == 0);
+if(slot != null, print(inventory_get(s, slot:'index')));
+</pre>
+
+### `screen_action(screen, action, data?)`
+
+Performs an interaction through vanilla menu logic, including slot restrictions, stack limits, crafting remainders,
+trading costs and result-slot effects. Changes are synchronized with the client. In contrast, `inventory_set` and
+`inventory_remove` directly edit stacks and do **not** perform crafting or trading.
+
+`data` is a map. Supported actions and their fields are:
+
+| `action` | `data` fields |
+|---|---|
+| `pickup` | `slot`, optional `button`: 0 for left click (default), 1 for right click. |
+| `quick_move` | `slot`, optional `button` (0 or 1). Equivalent to shift-clicking. |
+| `swap` | `slot`, optional `button`: hotbar index 0-8 (default 0), or 40 for the offhand. |
+| `throw` | `slot`, optional `button`: 0 for one item (default), 1 for the stack. |
+| `clone` | `slot`, optional `button` (must be 2). Requires creative inventory privileges. |
+| `pickup_all` | `slot`, optional `button` (0 or 1). Collect matching items into the cursor stack. |
+| `quick_craft` | `slot`, `quick_craft_stage` (0: begin, 1: add a slot, 2: finish), optional `button` (0: distribute, 1: one per slot, 2: creative fill). |
+| `button` | `button`: the menu's button index, for example an enchanting option or stonecutter recipe. |
+| `select_recipe` | `recipe`: recipe identifier, optional `craft_all` (default false). Places a learned recipe into a compatible crafting or furnace menu. |
+| `select_trade` | `trade`: zero-based index from the merchant's offers. Selects the offer and moves available payment items into its input slots. |
+| `rename` | `name`: anvil item name; an empty string removes a custom name. |
+| `beacon_effects` | Optional `primary` and `secondary` effect identifiers, or `null` for no effect. Vanilla validates the selection and payment. |
+
+For slot actions, use a nonnegative menu slot index, or `null` to click outside the menu. The cursor's inventory index
+`-1` is **not** a clickable slot. A drag uses a begin action with `slot: null`, one or more add-slot actions, and a finish
+action with `slot: null`.
+
+Every action also accepts an optional `state_id`, obtained from `screen_property(screen, 'state_id')`. If the menu's
+inventory state has changed since that snapshot, the action is rejected instead of acting on stale contents.
+
+The result is a map with `status`, `reason` and `state_id`:
+
+* `processed`: the interaction was processed. This can be a valid no-op; inspect the resulting slots to confirm an outcome.
+* `cancelled`: a callback cancelled the interaction.
+* `rejected`: the action could not be performed. `reason` is `stale_screen`, `stale_state`, `dead`, `spectator`,
+  `invalid_menu` or `not_allowed`.
+
+`reason` is `null` for processed/cancelled actions. `state_id` is the resulting inventory state ID, or `null` if the
+screen is no longer active. Unknown actions, invalid argument types, out-of-range indices and inappropriate menu types
+raise an expression error.
+
+With a chest open, shift-click its first slot using an inventory state guard:
+
+<pre>
+s = current_screen(player());
+state = screen_property(s, 'state_id');
+result = screen_action(s, 'quick_move', {'slot' -> 0, 'state_id' -> state});
+print(result);
+</pre>
+
+Selecting a recipe does not collect its output. Taking the result slot performs the actual crafting and consumes
+ingredients. For example, with enough planks and the crafting-table recipe learned, the following uses the player's
+2x2 grid without opening a GUI:
+
+<pre>
+s = current_screen(player());
+grid = screen_property(s, 'crafting_grid');
+if(screen_property(s, 'type') == 'inventory',
+    result = screen_action(s, 'select_recipe', {'recipe' -> 'crafting_table'});
+    if(result:'status' == 'processed',
+        screen_action(s, 'quick_move', {'slot' -> grid:'result_slot'})
+    )
+);
+</pre>
+
+Recipes can also be assembled with ordinary slot actions using the grid indices and patterns from `recipe_data()`.
+The inventory menu remains 2x2; it cannot place a recipe that requires a 3x3 crafting table.
+
+### `screen_callback(screen, callback)`
+
+Attaches or replaces this app's callback for a menu. Pass `null` to detach it. Obtain a handle in the calling app with
+`current_screen()` or `create_screen()`; callbacks cannot be assigned using another app's handle.
+
+The callback has the same `(screen, player, action, data)` signature described below. Repeatedly obtaining a handle
+and setting its callback replaces the previous subscription rather than accumulating listeners. Multiple apps can
+observe the same menu independently. A callback is not recursively invoked while it is already running.
+
+Subscriptions end when the menu closes or the app unloads. Unloading an observer does not close a menu obtained with
+`current_screen()`. Screens created by the app are closed when it unloads.
+
+For example, log ordinary clicks while cancelling shift-clicks:
+
+<pre>
+s = current_screen(player());
+screen_callback(s, _(screen, p, action, data) -> (
+    if(action == 'quick_move', return('cancel'));
+    if(action == 'pickup', print(p, ['slot', data:'slot', 'button', data:'button']));
+    null
+));
+</pre>
+
+Use `screen_callback(s, null)` to detach this callback.
 
 ### `create_screen(player, type, name, callback?)`
 
 Creates and opens a screen for a `player`.
+These are standalone menus, not menus attached to a world block. For world-dependent workstation behavior,
+interact with the actual workstation and obtain its menu with `current_screen()`.
 
 Available `type`s:
 
@@ -271,7 +405,8 @@ The `data` provides a `button`, which is the index of the button that was presse
 Note that for lecterns, this index can be certain a value above 100, for jumping to a certain page.
 This can come from formatted text inside the book, with a `change_page` click event action.
 
-* `close` Triggers when the screen gets closed. No `data` provided.
+* `close` Triggers when the screen gets closed. No `data` provided. The handle is already marked closed.
+To open another screen from this callback, schedule that operation for later.
 
 * `select_recipe` When clicking on a recipe in the recipe book.
 `data` contains a `recipe`, which is the identifier of the clicked recipe,
@@ -280,9 +415,14 @@ shift was pressed when selecting the recipe.
 
 * `slot_update` Gets called **after** a slot has changed contents. `data` provides a `slot` and `stack`.
 
+* `data_update` Reports a menu data-field change. `data` contains the numeric `property` index and its integer `value`.
+
+* `select_trade`, `rename`, and `beacon_effects` Report their corresponding requests before they take effect.
+Their data fields match `screen_action()`.
+
 By returning a string `'cancel'` in the callback function,
 the screen interaction can be cancelled.
-This doesn't work for the `close` action.
+This doesn't work for `close`, `slot_update` or `data_update` notifications.
 
 The `create_screen` function returns a `screen` value,
 which can be used in all inventory related functions to access the screens' slots.
@@ -295,6 +435,9 @@ meaning that using `-1` can be used to modify the stack the players' cursor is h
 Closes the screen of the given screen value.
 Returns `true` if the screen was closed.
 If the screen is already closed, returns `false`.
+Stale handles never close a newer menu. Closing runs vanilla cleanup, including returning crafting inputs and cursor
+items to the player's inventory or dropping them when required. Closing the player's inventory menu also clears its
+crafting grid; obtain a new handle afterwards.
 
 ### `screen_property(screen, property)`
 
@@ -310,8 +453,20 @@ the property will be assigned the new `value` and synced with the client.
 
 | `property` | Required screen type | Type | Description |
 |---|---|---|---|
-| `name` | **All** | text | The name of the screen, as specified in the `create_screen()` function. Can only be queried. |
-| `open` | **All** | boolean | Returns `true` if the screen is open, `false` otherwise. Can only be queried. |
+| `name` | **All** | text/null | The name specified to `create_screen()`, or `null` for a handle obtained with `current_screen()`. Read-only. |
+| `open` | **All** | boolean | Whether this handle still represents the active menu. Read-only. |
+| `type` | **All** | string | Menu type identifier; `inventory` for the player's own menu, `horse`/`nautilus` for mount inventories, or `unknown` for unregistered menu types. Read-only. |
+| `player` | **All** | entity | The menu's player. Read-only. |
+| `valid` | **All** | boolean | Whether the handle is active and vanilla still allows access to this menu. Read-only. |
+| `container_id` | **All** | number | Vanilla container ID. IDs can be reused; use the screen handle to identify a menu session. Read-only. |
+| `state_id` | **All** | number | Vanilla inventory state ID, usable as a guard in `screen_action()`. Read-only. |
+| `slot_count` | **All** | number | Number of actual menu slots, excluding the extra cursor inventory slot. Read-only. |
+| `slots` | **All** | list | Slot metadata maps described below. Read-only snapshot. |
+| `cursor` | **All** | item tuple/null | The carried cursor stack. Read-only. |
+| `crafting_grid` | inventory/crafting | map/null | `width`, `height`, row-major input `slots`, and `result_slot`; `null` for menus without a crafting grid. Read-only. |
+| `recipes` | recipe-book menus/stonecutter | list | Available recipe maps: `recipe`, `result` (possible output stacks), and `button` (stonecutter button index, otherwise `null`). Recipe-book entries are learned recipes that fit the menu. Read-only. |
+| `trades` | merchant | list | Offers with `trade`, adjusted `buy` and `buy_second` stacks, `sell`, `uses`, `max_uses`, `xp`, and `available`. Read-only. |
+| `patterns` | loom | list | Currently selectable patterns, each with a `pattern` identifier and `button` index. Read-only. |
 | `fuel_progress` | furnace/smoker/blast_furnace | number | Current value of the fuel indicator. |
 | `max_fuel_progress` | furnace/smoker/blast_furnace | number | Maximum value for the full fuel indicator. |
 | `cook_progress` | furnace/smoker/blast_furnace | number | Cooking progress indicator value. |
@@ -330,7 +485,231 @@ the property will be assigned the new `value` and synced with the client.
 | `banner_pattern` | loom | number | The selected banner pattern inside the loom. |
 | `stonecutter_recipe` | stonecutter | number | The selected recipe in the stonecutter. |
 
+Each entry in `slots` contains `index` (menu slot), `inventory_slot` (backing inventory index), `player_inventory`
+(whether it belongs to the player's inventory), `section`, GUI coordinates `x`/`y`, `active`, `may_pickup`, and
+`max_count`. Sections include `input`, `result`, `container`, `inventory`, `hotbar`, `equipment` and `fuel`.
+Item-specific placement rules and stack limits are enforced by vanilla when an action runs.
+
+Only `name`, `type`, `player`, `open` and `valid` can be queried on a stale handle. Other properties raise an
+expression error after the menu session ends. Property setters are direct data edits; use menu actions when normal
+player behavior, such as paying an anvil cost or activating a beacon, is required.
+
+For example, with a stonecutter open and stone in its input slot, use the recipe metadata to find the button for
+stone bricks instead of hardcoding an index:
+
+<pre>
+s = current_screen(player());
+choice = first(screen_property(s, 'recipes'),
+    first(_:'result', _:0 == 'stone_bricks') != null);
+if(choice == null,
+    print('Stone bricks are not available for the current input.')
+,
+    print(screen_action(s, 'button', {'button' -> choice:'button'}))
+);
+</pre>
+
+This selects the output preview. Taking the result slot with `pickup` or `quick_move` performs the cutting and
+consumes the input.
+
 ### Screen example scripts
+
+Each example below is a separate app; load only the one you want, then open the matching block or villager normally.
+The block-interaction event fires after activation, so its screen handle can be captured immediately. The
+entity-interaction event fires before activation, so that example obtains the menu on the following tick.
+
+These minimal examples use the main inventory and hotbar; move relevant offhand stacks there first. Keep the cursor
+and crafting grid empty and allow space for results. Menus stay open for inspection. Rejected actions raise an error;
+partial changes are not rolled back.
+
+<details>
+<summary>Crafting a learned recipe: one chest</summary>
+
+Open a crafting table with the chest recipe unlocked and eight matching planks. Recipe placement fills the grid;
+shift-clicking the result crafts the chest into the player inventory.
+
+<pre>
+__on_player_interacts_with_block(p, hand, b, face, hit) ->
+    if(str(b) == 'crafting_table', schedule(1, '_craft_chest', current_screen(p)));
+
+_ok(result) -> if(result:'status' != 'processed', throw(result));
+
+_craft_chest(s) -> (
+    if(!s, throw('The menu closed.'));
+    output = screen_property(s, 'crafting_grid'):'result_slot';
+    _ok(screen_action(s, 'select_recipe', {'recipe' -> 'chest'}));
+    if(inventory_get(s, output) == null, throw('Not enough planks.'));
+    _ok(screen_action(s, 'quick_move', {'slot' -> output}));
+    if(inventory_get(s, output) != null, throw('No room for the chest.'))
+);
+</pre>
+</details>
+
+<details>
+<summary>Crafting an unlearned recipe: manually assemble a chest</summary>
+
+Open a crafting table with at least eight oak planks in one stack. Right-clicks place one plank in each cell around
+the center. No recipe unlock is needed unless the limited-crafting gamerule is enabled. The numbers below are
+row-major grid positions, not menu slot IDs; use `recipe_data()` for other patterns.
+
+<pre>
+__on_player_interacts_with_block(p, hand, b, face, hit) ->
+    if(str(b) == 'crafting_table', schedule(1, '_craft_chest', current_screen(p)));
+
+_ok(result) -> if(result:'status' != 'processed', throw(result));
+
+_craft_chest(s) -> (
+    if(!s, throw('The menu closed.'));
+    grid = screen_property(s, 'crafting_grid');
+    source = first(filter(screen_property(s, 'slots'), _:'player_inventory'),
+        stack = inventory_get(s, _:'index');
+        stack != null && stack:0 == 'oak_planks' && stack:1 >= 8);
+    if(source == null, throw('Need a stack of at least eight oak planks.'));
+    _ok(screen_action(s, 'pickup', {'slot' -> source:'index'}));
+    for([0, 1, 2, 3, 5, 6, 7, 8],
+        _ok(screen_action(s, 'pickup', {'slot' -> grid:'slots':_, 'button' -> 1}))
+    );
+    if(screen_property(s, 'cursor') != null,
+        _ok(screen_action(s, 'pickup', {'slot' -> source:'index'}))
+    );
+    output = grid:'result_slot';
+    if(inventory_get(s, output) == null, throw('The recipe produced no result.'));
+    _ok(screen_action(s, 'quick_move', {'slot' -> output}));
+    if(inventory_get(s, output) != null, throw('No room for the chest.'))
+);
+</pre>
+</details>
+
+<details>
+<summary>Open a chest and collect its stone into the player inventory</summary>
+
+Open a chest or trapped chest. Filtering out player slots prevents moving the player's stone back into the chest.
+Single and double chests use the same code; anything that cannot fit stays in the chest.
+
+<pre>
+__on_player_interacts_with_block(p, hand, b, face, hit) ->
+    if(str(b) == 'chest' || str(b) == 'trapped_chest', schedule(1, '_take_stone', current_screen(p)));
+
+_ok(result) -> if(result:'status' != 'processed', throw(result));
+_stone(stack) -> if(stack == null || stack:0 != 'stone', 0, stack:1);
+
+_take_stone(s) -> (
+    if(!s, throw('The menu closed.'));
+    moved = 0;
+    for(filter(screen_property(s, 'slots'), !_:'player_inventory'),
+        slot = _:'index';
+        before = _stone(inventory_get(s, slot));
+        if(before > 0,
+            _ok(screen_action(s, 'quick_move', {'slot' -> slot}));
+            moved += before - _stone(inventory_get(s, slot))
+        )
+    );
+    print(screen_property(s, 'player'), str('Collected %d stone; any unmoved stone remains in the chest.', moved))
+);
+</pre>
+</details>
+
+<details>
+<summary>Open a chest and deposit all of the player's stone</summary>
+
+Open a chest or trapped chest. This is the reverse operation: scan only player slots and shift-click every stone
+stack. If the chest fills up, the remaining stone stays with the player.
+
+<pre>
+__on_player_interacts_with_block(p, hand, b, face, hit) ->
+    if(str(b) == 'chest' || str(b) == 'trapped_chest', schedule(1, '_store_stone', current_screen(p)));
+
+_ok(result) -> if(result:'status' != 'processed', throw(result));
+_stone(stack) -> if(stack == null || stack:0 != 'stone', 0, stack:1);
+
+_store_stone(s) -> (
+    if(!s, throw('The menu closed.'));
+    moved = 0;
+    left = 0;
+    for(filter(screen_property(s, 'slots'), _:'player_inventory'),
+        slot = _:'index';
+        before = _stone(inventory_get(s, slot));
+        if(before > 0,
+            _ok(screen_action(s, 'quick_move', {'slot' -> slot}));
+            after = _stone(inventory_get(s, slot));
+            moved += before - after;
+            left += after
+        )
+    );
+    print(screen_property(s, 'player'), str('Deposited %d stone; %d remain with the player.', moved, left))
+);
+</pre>
+</details>
+
+<details>
+<summary>Combine all resin clumps into resin blocks</summary>
+
+Open a crafting table with the resin-block recipe unlocked. `craft_all` fills a batch, and shift-clicking the result
+crafts it. Repeat because one batch may not fit every clump in the inventory. Nine clumps make one block;
+fewer than nine are left untouched.
+
+<pre>
+__on_player_interacts_with_block(p, hand, b, face, hit) ->
+    if(str(b) == 'crafting_table', schedule(1, '_craft_resin', current_screen(p)));
+
+_ok(result) -> if(result:'status' != 'processed', throw(result));
+_clumps(s) -> reduce(inventory_get(s), _a + if(_ != null && _:0 == 'resin_clump', _:1, 0), 0);
+
+_craft_resin(s) -> (
+    if(!s, throw('The menu closed.'));
+    output = screen_property(s, 'crafting_grid'):'result_slot';
+    initial = _clumps(s);
+    loop(floor(initial / 9),
+        before = _clumps(s);
+        if(before < 9, break());
+        _ok(screen_action(s, 'select_recipe', {'recipe' -> 'resin_block', 'craft_all' -> true}));
+        _ok(screen_action(s, 'quick_move', {'slot' -> output}));
+        if(_clumps(s) >= before, throw('No crafting progress; check ingredients and inventory space.'))
+    );
+    left = _clumps(s);
+    print(screen_property(s, 'player'), str('Crafted %d resin blocks; %d clumps remain.', (initial - left) / 9, left))
+);
+</pre>
+</details>
+
+<details>
+<summary>Sell carrots and potatoes to a farmer until the available trades are exhausted</summary>
+
+Interact with a farmer. Normal farmers **buy** carrots and potatoes for emeralds. This finds whichever matching
+offers exist and repeats them until stock, crops or inventory space run out. It uses current prices and measures
+progress through `uses`, since one shift-click can complete several trades. It does not wait for restocking.
+Unspent crops remain in the input slots until returned or the menu is closed.
+
+<pre>
+__on_player_interacts_with_entity(p, e, hand) ->
+    if(hand == 'mainhand' && query(e, 'type') == 'villager', schedule(1, '_sell_crops', p));
+
+_ok(result) -> if(result:'status' != 'processed', throw(result));
+
+_sell_crops(p) -> (
+    s = current_screen(p);
+    if(screen_property(s, 'type') != 'merchant', return(print(p, 'No trading menu opened.')));
+    output = first(screen_property(s, 'slots'), _:'section' == 'result'):'index';
+    offers = filter(screen_property(s, 'trades'),
+        (_:'buy':0 == 'carrot' || _:'buy':0 == 'potato') &&
+        _:'buy_second' == null && _:'sell':0 == 'emerald');
+    if(length(offers) == 0, throw('No carrot or potato offers.'));
+    for(offers,
+        index = _:'trade';
+        loop(max(0, _:'max_uses' - _:'uses'),
+            offer = screen_property(s, 'trades'):index;
+            if(!offer:'available', break());
+            _ok(screen_action(s, 'select_trade', {'trade' -> index}));
+            if(inventory_get(s, output) == null, print(p, 'Not enough crops for this offer.'); break());
+            _ok(screen_action(s, 'quick_move', {'slot' -> output}));
+            if(screen_property(s, 'trades'):index:'uses' == offer:'uses',
+                print(p, 'No trade completed; check inventory space.'); break())
+        );
+        offer = screen_property(s, 'trades'):index;
+        print(p, str('%s: %d uses remain.', offer:'buy':0, max(0, offer:'max_uses' - offer:'uses')))
+    )
+);
+</pre>
+</details>
 
 <details>
 <summary>Chest click event</summary>

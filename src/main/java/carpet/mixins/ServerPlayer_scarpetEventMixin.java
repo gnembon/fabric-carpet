@@ -3,6 +3,9 @@ package carpet.mixins;
 import carpet.fakes.EntityInterface;
 import carpet.fakes.ServerPlayerInterface;
 import carpet.script.EntityEventsGroup;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -13,6 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.objectweb.asm.Opcodes;
 
 import static carpet.script.CarpetEventServer.Event.PLAYER_CHANGES_DIMENSION;
 import static carpet.script.CarpetEventServer.Event.PLAYER_DIES;
@@ -38,6 +43,45 @@ public abstract class ServerPlayer_scarpetEventMixin extends Player implements S
 
     @Unique
     private boolean isInvalidReference = false;
+
+    @Unique private long menuGeneration;
+    @Unique private boolean closingMenu;
+
+    @Override
+    public long getMenuGeneration()
+    {
+        return menuGeneration;
+    }
+
+    @Override
+    public boolean isClosingMenu()
+    {
+        return closingMenu;
+    }
+
+    @WrapOperation(method = {"openMenu", "openHorseInventory", "openNautilusInventory", "doCloseContainer"},
+            at = @At(value = "FIELD", target = "Lnet/minecraft/server/level/ServerPlayer;containerMenu:Lnet/minecraft/world/inventory/AbstractContainerMenu;",
+                    opcode = Opcodes.PUTFIELD))
+    private void trackMenuChange(ServerPlayer player, AbstractContainerMenu menu, Operation<Void> original)
+    {
+        original.call(player, menu);
+        menuGeneration++;
+    }
+
+    @WrapMethod(method = "doCloseContainer")
+    private void preventRecursiveMenuClose(Operation<Void> original)
+    {
+        if (closingMenu) return;
+        closingMenu = true;
+        try
+        {
+            original.call();
+        }
+        finally
+        {
+            closingMenu = false;
+        }
+    }
 
     public ServerPlayer_scarpetEventMixin(Level level, GameProfile gameProfile) {
         super(level, gameProfile);

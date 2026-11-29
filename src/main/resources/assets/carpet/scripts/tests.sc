@@ -36,6 +36,7 @@ import('tests_world', 'world_tests');
 import('tests_entities', 'entity_tests');
 import('tests_player', 'player_tests', 'player_tests_cleanup');
 import('tests_inventory', 'inventory_tests');
+import('tests_menus', 'menu_tests', 'menu_tests_cleanup');
 import('tests_auxiliary', 'auxiliary_tests');
 import('tests_shapes', 'shape_tests');
 
@@ -53,6 +54,7 @@ _suites(p, origin) -> (
         ['entities', _(outer(p), outer(entity_origin)) -> entity_tests(p, entity_origin)],
         ['player', _(outer(p), outer(entity_origin)) -> player_tests(p, entity_origin), true],
         ['inventory', _(outer(p), outer(inventory_origin)) -> inventory_tests(p, inventory_origin)],
+        ['menus', _(outer(p), outer(entity_origin)) -> menu_tests(p, entity_origin), true],
         ['auxiliary', _(outer(p), outer(auxiliary_origin)) -> auxiliary_tests(p, auxiliary_origin)],
         ['shapes', _(outer(p)) -> shape_tests(p)]
     ]
@@ -191,7 +193,7 @@ _run_tests(wanted) -> (
     )
 );
 
-__on_close() -> player_tests_cleanup();
+__on_close() -> (menu_tests_cleanup(); player_tests_cleanup());
 
 runall() -> (schedule(1, '_run_tests', null); 1);
 run_test(name) -> (schedule(1, '_run_tests', name); 1);

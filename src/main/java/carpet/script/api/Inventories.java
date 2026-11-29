@@ -1,18 +1,23 @@
 package carpet.script.api;
 
 import carpet.script.CarpetContext;
+import carpet.script.Context;
 import carpet.script.Expression;
+import carpet.script.Fluff.TriFunction;
 import carpet.script.argument.FunctionArgument;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
 import carpet.script.utils.InputValidator;
 import carpet.script.utils.RecipeHelper;
+import carpet.script.utils.ScreenActions;
+import carpet.script.utils.ServerThread;
 import carpet.script.value.BooleanValue;
 import carpet.script.value.EntityValue;
 import carpet.script.value.FormattedTextValue;
 import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
+import carpet.script.value.MapValue;
 import carpet.script.value.NBTSerializableValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.ScreenValue;
@@ -211,14 +216,14 @@ public class Inventories
             return reminder.isEmpty() ? Value.NULL : ValueConversions.of(reminder, cc.registryAccess());
         });
 
-        expression.addContextFunction("inventory_size", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "inventory_size", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
             return inventoryLocator == null ? Value.NULL : new NumericValue(inventoryLocator.inventory().getContainerSize());
         });
 
-        expression.addContextFunction("inventory_has_items", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "inventory_has_items", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
@@ -226,7 +231,7 @@ public class Inventories
         });
 
         //inventory_get(<b, e>, <n>) -> item_triple
-        expression.addContextFunction("inventory_get", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "inventory_get", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
@@ -252,7 +257,7 @@ public class Inventories
         });
 
         //inventory_set(<b,e>, <n>, <count>, <item>, <nbt>)
-        expression.addContextFunction("inventory_set", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "inventory_set", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
@@ -317,7 +322,7 @@ public class Inventories
         });
 
         //inventory_find(<b, e>, <item> or null (first empty slot), <start_from=0> ) -> <N> or null
-        expression.addContextFunction("inventory_find", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "inventory_find", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
@@ -352,7 +357,7 @@ public class Inventories
         });
 
         //inventory_remove(<b, e>, <item>, <amount=1>) -> bool
-        expression.addContextFunction("inventory_remove", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "inventory_remove", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
@@ -403,7 +408,7 @@ public class Inventories
         });
 
         //inventory_drop(<b, e>, <n>, <amount=1, 0-whatever's there>) -> entity_item (and sets slot) or null if cannot
-        expression.addContextFunction("drop_item", -1, (c, t, lv) ->
+        addInventoryFunction(expression, "drop_item", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             NBTSerializableValue.InventoryLocator inventoryLocator = NBTSerializableValue.locateInventory(cc, lv, 0);
@@ -474,7 +479,48 @@ public class Inventories
             return new NumericValue(item.getItem().getCount());
         });
 
-        expression.addContextFunction("create_screen", -1, (c, t, lv) ->
+        addServerFunction(expression, "current_screen", 1, (c, t, lv) ->
+        {
+            CarpetContext cc = (CarpetContext) c;
+            ServerPlayer player = EntityValue.getPlayerByValue(cc.server(), lv.getFirst());
+            if (player == null || cc.server().getPlayerList().getPlayer(player.getUUID()) != player)
+            {
+                throw new InternalExpressionException("'current_screen' requires a valid online player");
+            }
+            return ScreenValue.current(player, c);
+        });
+
+        addServerFunction(expression, "screen_action", -1, (c, t, lv) ->
+        {
+            if (lv.size() < 2 || lv.size() > 3 || !(lv.getFirst() instanceof ScreenValue screen))
+            {
+                throw new InternalExpressionException("'screen_action' requires a screen, an action and an optional data map");
+            }
+            MapValue data = new MapValue(Set.of());
+            if (lv.size() == 3)
+            {
+                if (!(lv.get(2) instanceof MapValue map)) throw new InternalExpressionException("'screen_action' data must be a map");
+                data = map;
+            }
+            return ScreenActions.perform(screen, lv.get(1).getString(), data);
+        });
+
+        addServerFunction(expression, "screen_callback", 2, (c, t, lv) ->
+        {
+            if (!(lv.getFirst() instanceof ScreenValue screen))
+            {
+                throw new InternalExpressionException("'screen_callback' requires a screen value");
+            }
+            if (!screen.belongsTo(c))
+            {
+                throw new InternalExpressionException("Obtain this app's screen handle with 'current_screen' before setting its callback");
+            }
+            FunctionValue function = FunctionArgument.findIn(c, expression.module, lv, 1, true, false).function;
+            screen.setCallback(function);
+            return Value.TRUE;
+        });
+
+        addServerFunction(expression, "create_screen", -1, (c, t, lv) ->
         {
             if (lv.size() < 3)
             {
@@ -497,19 +543,14 @@ public class Inventories
             return new ScreenValue(player, type, name, function, c);
         });
 
-        expression.addContextFunction("close_screen", 1, (c, t, lv) ->
+        addServerFunction(expression, "close_screen", 1, (c, t, lv) ->
         {
             Value value = lv.get(0);
             if (!(value instanceof ScreenValue screenValue))
             {
                 throw new InternalExpressionException("'close_screen' requires a screen value as the first argument.");
             }
-            if (!screenValue.isOpen())
-            {
-                return Value.FALSE;
-            }
-            screenValue.close();
-            return Value.TRUE;
+            return BooleanValue.of(screenValue.close());
         });
 
         expression.addContextFunction("screen_property", -1, (c, t, lv) ->
@@ -523,17 +564,44 @@ public class Inventories
                 throw new InternalExpressionException("'screen_property' requires a screen value as the first argument");
             }
             String propertyName = lv.get(1).getString();
-            return lv.size() >= 3
-                    ? screenValue.modifyProperty(propertyName, lv.subList(2, lv.size()))
-                    : screenValue.queryProperty(propertyName);
+            // Cached metadata is independent of the world; open performs its own liveness check.
+            if (lv.size() == 2 && Set.of("name", "type", "player", "open").contains(propertyName))
+            {
+                return screenValue.queryProperty(propertyName);
+            }
+            return ServerThread.call(((CarpetContext) c).server(), () ->
+                    lv.size() >= 3
+                            ? screenValue.modifyProperty(propertyName, lv.subList(2, lv.size()))
+                            : screenValue.queryProperty(propertyName));
         });
     }
 
     private static void syncPlayerInventory(NBTSerializableValue.InventoryLocator inventory)
     {
-        if (inventory.owner() instanceof ServerPlayer player && !inventory.isEnder() && !(inventory.inventory() instanceof ScreenValue.ScreenHandlerInventory))
+        if (inventory.owner() instanceof ServerPlayer player && !inventory.isEnder())
         {
             player.containerMenu.broadcastChanges();
         }
+    }
+
+    private static void addServerFunction(Expression expression, String name, int arguments,
+                                          TriFunction<Context, Context.Type, List<Value>, Value> function)
+    {
+        expression.addContextFunction(name, arguments, (c, t, values) ->
+                ServerThread.call(((CarpetContext) c).server(), () -> function.apply(c, t, values)));
+    }
+
+    private static void addInventoryFunction(Expression expression, String name, int arguments,
+                                             TriFunction<Context, Context.Type, List<Value>, Value> function)
+    {
+        expression.addContextFunction(name, arguments, (c, t, values) ->
+        {
+            int inventoryArgument = !values.isEmpty() && values.getFirst().isNull() ? 1 : 0;
+            if (inventoryArgument < values.size() && values.get(inventoryArgument) instanceof ScreenValue)
+            {
+                return ServerThread.call(((CarpetContext) c).server(), () -> function.apply(c, t, values));
+            }
+            return function.apply(c, t, values);
+        });
     }
 }

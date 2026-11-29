@@ -53,6 +53,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.PotentialCalculator;
@@ -64,6 +65,7 @@ import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -71,6 +73,9 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
+/**
+ * Porting boundary for modified Minecraft APIs implemented with mixins on Fabric.
+ */
 public class Vanilla
 {
     public static void MinecraftServer_forceTick(MinecraftServer server, BooleanSupplier sup)
@@ -196,6 +201,16 @@ public class Vanilla
         return ((ServerPlayerInterface) player).isInvalidEntityObject();
     }
 
+    public static long ServerPlayer_getMenuGeneration(ServerPlayer player)
+    {
+        return ((ServerPlayerInterface) player).getMenuGeneration();
+    }
+
+    public static boolean ServerPlayer_isClosingMenu(ServerPlayer player)
+    {
+        return ((ServerPlayerInterface) player).isClosingMenu();
+    }
+
     public static GoalSelector Mob_getAI(Mob mob, boolean target)
     {
         return ((MobEntityInterface) mob).getAI(target);
@@ -269,6 +284,17 @@ public class Vanilla
     public static DataSlot AbstractContainerMenu_getDataSlot(AbstractContainerMenu handler, int index)
     {
         return ((AbstractContainerMenuInterface) handler).getDataSlot(index);
+    }
+
+    public static @Nullable MenuType<?> AbstractContainerMenu_getMenuType(AbstractContainerMenu handler)
+    {
+        return ((AbstractContainerMenuInterface) handler).getMenuType();
+    }
+
+    public static boolean AbstractContainerMenu_callScreenActionListener(AbstractContainerMenu handler, ServerPlayer player,
+                                                                        String action, Map<Value, Value> data)
+    {
+        return ((AbstractContainerMenuInterface) handler).callScreenActionListener(player, action, data);
     }
 
     public static CommandDispatcher<CommandSourceStack> Commands_getDispatcher(Commands commands)

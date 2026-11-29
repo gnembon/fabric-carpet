@@ -21,6 +21,7 @@ import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
 import carpet.script.value.MapValue;
 import carpet.script.value.NumericValue;
+import carpet.script.value.ScreenValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 
@@ -52,10 +53,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -68,6 +71,29 @@ import static net.minecraft.commands.Commands.literal;
 
 public class CarpetScriptHost extends ScriptHost
 {
+    private final Set<ScreenValue> screens = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    public void trackScreen(ScreenValue screen)
+    {
+        screens.add(screen);
+    }
+
+    public void untrackScreen(ScreenValue screen)
+    {
+        screens.remove(screen);
+    }
+
+    public void clearScreenCallbacks(ScreenValue screen)
+    {
+        for (ScreenValue other : List.copyOf(screens))
+        {
+            if (other != screen && other.equals(screen))
+            {
+                other.removeCallback();
+            }
+        }
+    }
+
     public CommandSourceStack responsibleSource;
 
     private Tag globalState;
@@ -947,6 +973,11 @@ public class CarpetScriptHost extends ScriptHost
         {
             callNow(closing, Collections.emptyList());
         }
+        for (ScreenValue screen : List.copyOf(screens))
+        {
+            screen.onHostClosed();
+        }
+        screens.clear();
         if (user == null)
         {
 

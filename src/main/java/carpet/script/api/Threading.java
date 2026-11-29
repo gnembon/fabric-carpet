@@ -4,11 +4,10 @@ import carpet.script.CarpetContext;
 import carpet.script.Expression;
 import carpet.script.exception.ExpressionException;
 import carpet.script.exception.InternalExpressionException;
+import carpet.script.utils.ServerThread;
 import carpet.script.value.ThreadValue;
 import carpet.script.value.Value;
 import net.minecraft.server.MinecraftServer;
-
-import java.util.concurrent.CompletionException;
 
 public class Threading
 {
@@ -36,43 +35,21 @@ public class Threading
             {
                 return lv.get(0); // pass through for on thread tasks
             }
-            Value[] result = new Value[]{Value.NULL};
-            RuntimeException[] internal = new RuntimeException[]{null};
-            try
-            {
-                ((CarpetContext) c).server().executeBlocking(() ->
+            Value result = ServerThread.call(server, () -> {
+                try
                 {
-                    try
-                    {
-                        result[0] = lv.get(0).evalValue(c, t);
-                    }
-                    catch (ExpressionException exc)
-                    {
-                        internal[0] = exc;
-                    }
-                    catch (InternalExpressionException exc)
-                    {
-                        internal[0] = new ExpressionException(c, expr, tok, exc.getMessage(), exc.stack);
-                    }
-
-                    catch (ArithmeticException exc)
-                    {
-                        internal[0] = new ExpressionException(c, expr, tok, "Your math is wrong, " + exc.getMessage());
-                    }
-                });
-            }
-            catch (CompletionException exc)
-            {
-                throw new InternalExpressionException("Error while executing docked task section, internal stack trace is gone");
-            }
-            if (internal[0] != null)
-            {
-                throw internal[0];
-            }
-            Value ret = result[0]; // preventing from lazy evaluating of the result in case a future completes later
-            return (ct, tt) -> ret;
-            // pass through placeholder
-            // implmenetation should dock the task on the main thread.
+                    return lv.get(0).evalValue(c, t);
+                }
+                catch (InternalExpressionException exc)
+                {
+                    throw new ExpressionException(c, expr, tok, exc.getMessage(), exc.stack);
+                }
+                catch (ArithmeticException exc)
+                {
+                    throw new ExpressionException(c, expr, tok, "Your math is wrong, " + exc.getMessage());
+                }
+            });
+            return (ct, tt) -> result;
         });
     }
 }

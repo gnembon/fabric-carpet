@@ -1,6 +1,11 @@
 package carpet.mixins;
 
+import carpet.fakes.AbstractContainerMenuInterface;
+import carpet.script.utils.ScreenActions;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.crafting.RecipeManager;
 import org.spongepowered.asm.mixin.Mixin;
@@ -48,7 +53,29 @@ public class ServerGamePacketListenerImpl_scarpetEventsMixin
 {
     @Shadow public ServerPlayer player;
 
+    @Inject(method = "handleRenameItem", cancellable = true, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/inventory/AnvilMenu;setItemName(Ljava/lang/String;)Z"))
+    private void onRenameItem(ServerboundRenameItemPacket packet, CallbackInfo ci)
+    {
+        if (((AbstractContainerMenuInterface) player.containerMenu).callScreenActionListener(
+                player, "rename", ScreenActions.renameData(packet.getName()))) ci.cancel();
+    }
 
+    @Inject(method = "handleSelectTrade", cancellable = true, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/inventory/MerchantMenu;setSelectionHint(I)V"))
+    private void onSelectTrade(ServerboundSelectTradePacket packet, CallbackInfo ci)
+    {
+        if (((AbstractContainerMenuInterface) player.containerMenu).callScreenActionListener(
+                player, "select_trade", ScreenActions.tradeData(packet.getItem()))) ci.cancel();
+    }
+
+    @Inject(method = "handleSetBeaconPacket", cancellable = true, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/inventory/BeaconMenu;updateEffects(Ljava/util/Optional;Ljava/util/Optional;)Z"))
+    private void onBeaconEffects(ServerboundSetBeaconPacket packet, CallbackInfo ci)
+    {
+        if (((AbstractContainerMenuInterface) player.containerMenu).callScreenActionListener(
+                player, "beacon_effects", ScreenActions.beaconData(packet.primary(), packet.secondary()))) ci.cancel();
+    }
 
     @Inject(method = "handlePlayerInput", at = @At(
             value = "INVOKE",

@@ -9,16 +9,21 @@ import carpet.script.exception.InvalidCallbackException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
 import carpet.script.external.Vanilla;
+import carpet.script.utils.ScreenActions;
+import carpet.script.utils.ServerThread;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -33,6 +38,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.BeaconMenu;
@@ -48,9 +54,12 @@ import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.GrindstoneMenu;
 import net.minecraft.world.inventory.HopperMenu;
+import net.minecraft.world.inventory.HorseInventoryMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.LecternMenu;
 import net.minecraft.world.inventory.LoomMenu;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.inventory.NautilusInventoryMenu;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
@@ -66,15 +75,22 @@ import static net.minecraft.world.inventory.MenuType.*;
 
 public class ScreenValue extends Value
 {
-    private AbstractContainerMenu screenHandler;
-    private ScreenHandlerInventory inventory;
+    // Variable binding shallow-clones Values; aliases must share callback and lifetime state.
+    private final ScreenValue reference = this;
+    private final AbstractContainerMenu screenHandler;
+    private final ScreenHandlerInventory inventory;
 
-    private final Component name;
+    private final @Nullable Component name;
     private final String typestring;
-    private final FunctionValue callback;
-    private final String hostname;
+    private @Nullable FunctionValue callback;
+    private @Nullable ScarpetScreenHandlerListener listener;
+    private final CarpetScriptHost host;
     private final ServerPlayer player;
     private final CarpetScriptServer scriptServer;
+    private final long generation;
+    private final boolean owned;
+    private volatile boolean closed;
+    private boolean inCallback;
 
     public static Map<String, ScarpetScreenHandlerFactory> screenHandlerFactories;
 
@@ -115,116 +131,196 @@ public class ScreenValue extends Value
 
     public ScreenValue(ServerPlayer player, String type, Component name, @Nullable FunctionValue callback, Context c)
     {
-        this.name = name;
-        this.typestring = type.toLowerCase(Locale.ROOT);
-        if (callback != null)
-        {
-            callback.checkArgs(4);
-        }
-        this.callback = callback;
-        this.hostname = c.host.getName();
-        this.scriptServer = (CarpetScriptServer) c.host.scriptServer();
+        this(player, type.toLowerCase(Locale.ROOT), name, openScreen(player, type, name, callback), c, true);
+        setCallback(callback);
+    }
+
+    private ScreenValue(ServerPlayer player, String type, @Nullable Component name, AbstractContainerMenu menu, Context c, boolean owned)
+    {
         this.player = player;
-        MenuProvider factory = this.createScreenHandlerFactory();
-        if (factory == null)
-        {
-            throw new ThrowStatement(type, Throwables.UNKNOWN_SCREEN);
-        }
-        this.openScreen(factory);
-        this.inventory = new ScreenHandlerInventory(this.screenHandler);
+        this.typestring = type;
+        this.name = name;
+        this.screenHandler = menu;
+        this.inventory = new ScreenHandlerInventory(menu);
+        this.host = (CarpetScriptHost) c.host;
+        this.scriptServer = (CarpetScriptServer) c.host.scriptServer();
+        this.generation = Vanilla.ServerPlayer_getMenuGeneration(player);
+        this.owned = owned;
     }
 
-    private MenuProvider createScreenHandlerFactory()
+    public static ScreenValue current(ServerPlayer player, Context c)
     {
-        if (!screenHandlerFactories.containsKey(this.typestring))
+        AbstractContainerMenu menu = player.containerMenu;
+        String type;
+        if (menu instanceof InventoryMenu) type = "inventory";
+        else if (menu instanceof HorseInventoryMenu) type = "horse";
+        else if (menu instanceof NautilusInventoryMenu) type = "nautilus";
+        else
         {
-            return null;
+            var menuType = Vanilla.AbstractContainerMenu_getMenuType(menu);
+            var id = menuType == null ? null : BuiltInRegistries.MENU.getKey(menuType);
+            type = id == null ? "unknown" : ValueConversions.of(id).getString();
         }
-
-        return new SimpleMenuProvider((i, playerInventory, playerEntity) -> {
-            AbstractContainerMenu screen = screenHandlerFactories.get(ScreenValue.this.typestring).create(i, playerInventory);
-            ScreenValue.this.addListenerCallback(screen);
-            ScreenValue.this.screenHandler = screen;
-            return screen;
-        }, this.name);
+        return new ScreenValue(player, type, null, menu, c, false);
     }
 
-    private void openScreen(MenuProvider factory)
+    private static AbstractContainerMenu openScreen(ServerPlayer player, String type, Component name, @Nullable FunctionValue callback)
     {
-        if (this.player == null)
+        if (callback != null) callback.checkArgs(4);
+        ScarpetScreenHandlerFactory factory = screenHandlerFactories.get(type.toLowerCase(Locale.ROOT));
+        if (factory == null) throw new ThrowStatement(type, Throwables.UNKNOWN_SCREEN);
+        if (Vanilla.ServerPlayer_isClosingMenu(player))
         {
-            return;
+            throw new InternalExpressionException("Cannot open a screen during a close callback; schedule it instead");
         }
-        OptionalInt optionalSyncId = this.player.openMenu(factory);
-        if (optionalSyncId.isPresent() && this.player.containerMenu.containerId == optionalSyncId.getAsInt())
+        MenuProvider provider = new SimpleMenuProvider((id, inventory, owner) -> factory.create(id, inventory), name);
+        OptionalInt id = player.openMenu(provider);
+        if (id.isEmpty() || player.containerMenu.containerId != id.getAsInt())
         {
-            this.screenHandler = this.player.containerMenu;
+            throw new InternalExpressionException("Unable to open screen for player " + player.getScoreboardName());
         }
+        return player.containerMenu;
     }
 
-    public void close()
+    public boolean close()
     {
-        if (this.player.containerMenu != this.player.inventoryMenu)
-        {
-            //prevent recursion when closing screen in closing screen callback by doing this before triggering event
-            this.inventory = null;
-            this.player.containerMenu = this.player.inventoryMenu;
-            this.player.closeContainer();
-            this.screenHandler = null;
-        }
+        if (reference != this) return reference.close();
+        if (!isOpen()) return false;
+        player.closeContainer();
+        invalidate();
+        return true;
     }
 
     public boolean isOpen()
     {
-        if (this.screenHandler == null)
-        {
-            return false;
-        }
-        if (this.player.containerMenu.containerId == this.screenHandler.containerId)
-        {
-            return true;
-        }
-        this.screenHandler = null;
-        return false;
+        if (reference.closed) return false;
+        return ServerThread.call(scriptServer.server, reference::isOpenOnServer);
     }
 
+    private boolean isOpenOnServer()
+    {
+        if (closed) return false;
+        if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) != player ||
+                player.containerMenu != screenHandler || Vanilla.ServerPlayer_getMenuGeneration(player) != generation ||
+                Vanilla.ServerPlayer_isClosingMenu(player))
+        {
+            invalidate();
+            return false;
+        }
+        return true;
+    }
+
+    private void invalidate()
+    {
+        closed = true;
+        if (listener != null)
+        {
+            screenHandler.removeSlotListener(listener);
+            listener = null;
+        }
+        host.untrackScreen(this);
+    }
+
+    public void onHostClosed()
+    {
+        if (reference != this)
+        {
+            reference.onHostClosed();
+            return;
+        }
+        callback = null;
+        if (owned) close();
+        invalidate();
+    }
+
+    public void setCallback(@Nullable FunctionValue callback)
+    {
+        if (reference != this)
+        {
+            reference.setCallback(callback);
+            return;
+        }
+        if (callback != null)
+        {
+            callback.checkArgs(4);
+            requireOpen();
+        }
+        host.clearScreenCallbacks(this);
+        updateCallback(callback);
+    }
+
+    public void removeCallback()
+    {
+        if (reference != this)
+        {
+            reference.removeCallback();
+            return;
+        }
+        updateCallback(null);
+    }
+
+    private void updateCallback(@Nullable FunctionValue callback)
+    {
+        this.callback = callback;
+        if (closed)
+        {
+            invalidate();
+        }
+        else if (owned || callback != null)
+        {
+            host.trackScreen(this);
+            if (listener == null) addListenerCallback();
+        }
+        else
+        {
+            if (listener != null) screenHandler.removeSlotListener(listener);
+            listener = null;
+            host.untrackScreen(this);
+        }
+    }
+
+    public boolean belongsTo(Context context)
+    {
+        return context.host == host;
+    }
 
     private boolean callListener(ServerPlayer player, String action, Map<Value, Value> data)
     {
+        FunctionValue function = callback;
+        if (function == null || inCallback || (!action.equals("close") && !isOpen())) return false;
         Value playerValue = EntityValue.of(player);
         Value actionValue = StringValue.of(action);
-        Value dataValue = MapValue.wrap(data);
+        Value dataValue = MapValue.wrap(new HashMap<>(data));
         List<Value> args = Arrays.asList(this, playerValue, actionValue, dataValue);
-        CarpetScriptHost appHost = scriptServer.getAppHostByName(this.hostname);
-        if (appHost == null)
+        CarpetScriptHost appHost = scriptServer.getAppHostByName(host.getName());
+        if (appHost == null || appHost != (host.parent == null ? host : host.parent))
         {
-            this.close();
-            this.screenHandler = null;
+            onHostClosed();
             return false;
         }
         PermissionSet runPermissionLevel = Vanilla.MinecraftServer_getRunPermissionLevel(player.level().getServer());
         CommandSourceStack source = player.createCommandSourceStack().withPermission(runPermissionLevel);
         CarpetScriptHost executingHost = appHost.retrieveForExecution(source, player);
+        inCallback = true;
         try
         {
-            Value cancelValue = executingHost.callUDF(source, callback, args);
+            Value cancelValue = executingHost.callUDF(source, function, args);
             return cancelValue.getString().equals("cancel");
         }
-        catch (NullPointerException | InvalidCallbackException | IntegrityException error)
+        catch (InvalidCallbackException | IntegrityException error)
         {
             CarpetScriptServer.LOG.error("Got exception when running screen event call ", error);
             return false;
         }
+        finally
+        {
+            inCallback = false;
+        }
     }
 
-    private void addListenerCallback(AbstractContainerMenu screenHandler)
+    private void addListenerCallback()
     {
-        if (this.callback == null)
-        {
-            return;
-        }
-
-        screenHandler.addSlotListener(new ScarpetScreenHandlerListener()
+        listener = new ScarpetScreenHandlerListener()
         {
             @Override
             public boolean onSlotClick(ServerPlayer player, ContainerInput actionType, int slot, int button)
@@ -251,6 +347,8 @@ public class ScreenValue extends Value
             @Override
             public void onClose(ServerPlayer player)
             {
+                if (closed) return;
+                invalidate();
                 Map<Value, Value> data = new HashMap<>();
                 ScreenValue.this.callListener(player, "close", data);
             }
@@ -276,19 +374,26 @@ public class ScreenValue extends Value
             @Override
             public void dataChanged(AbstractContainerMenu handler, int property, int value)
             {
+                ScreenValue.this.callListener(ScreenValue.this.player, "data_update", Map.of(
+                        StringValue.of("property"), NumericValue.of(property),
+                        StringValue.of("value"), NumericValue.of(value)));
             }
-        });
+
+            @Override
+            public boolean onAction(ServerPlayer player, String action, Map<Value, Value> data)
+            {
+                return ScreenValue.this.callListener(player, action, data);
+            }
+        };
+        screenHandler.addSlotListener(listener);
     }
 
     private DataSlot getPropertyForType(Class<? extends AbstractContainerMenu> screenHandlerClass, String requiredType, int propertyIndex, String propertyName)
     {
+        requireOpen();
         if (screenHandlerClass.isInstance(this.screenHandler))
         {
             return Vanilla.AbstractContainerMenu_getDataSlot(this.screenHandler, propertyIndex);
-        }
-        if (!this.isOpen())
-        {
-            throw new InternalExpressionException("Screen property cannot be accessed, because the screen is already closed");
         }
         throw new InternalExpressionException("Screen property " + propertyName + " expected a " + requiredType + " screen.");
     }
@@ -329,11 +434,37 @@ public class ScreenValue extends Value
     {
         if (propertyName.equals("name"))
         {
-            return FormattedTextValue.of(this.name);
+            return name == null ? Value.NULL : FormattedTextValue.of(name);
         }
         if (propertyName.equals("open"))
         {
             return BooleanValue.of(this.isOpen());
+        }
+        if (propertyName.equals("type")) return StringValue.of(typestring);
+        if (propertyName.equals("player")) return EntityValue.of(player);
+        if (propertyName.equals("valid")) return BooleanValue.of(isOpen() && screenHandler.stillValid(player));
+        requireOpen();
+        switch (propertyName)
+        {
+            case "container_id": return NumericValue.of(screenHandler.containerId);
+            case "state_id": return NumericValue.of(screenHandler.getStateId());
+            case "slot_count": return NumericValue.of(screenHandler.slots.size());
+            case "cursor": return ValueConversions.of(screenHandler.getCarried(), player.registryAccess());
+            case "slots": return slots();
+            case "crafting_grid":
+                if (!(screenHandler instanceof AbstractCraftingMenu crafting)) return Value.NULL;
+                return MapValue.wrap(new HashMap<>(Map.of(
+                        StringValue.of("width"), NumericValue.of(crafting.getGridWidth()),
+                        StringValue.of("height"), NumericValue.of(crafting.getGridHeight()),
+                        StringValue.of("slots"), ListValue.wrap(crafting.getInputGridSlots().stream().map(slot -> NumericValue.of(slot.index))),
+                        StringValue.of("result_slot"), NumericValue.of(crafting.getResultSlot().index))));
+            case "recipes": return ScreenActions.recipes(this);
+            case "trades":
+                if (!(screenHandler instanceof MerchantMenu merchant)) throw new InternalExpressionException("'trades' requires a merchant menu");
+                return ScreenActions.trades(merchant, player);
+            case "patterns":
+                if (!(screenHandler instanceof LoomMenu loom)) throw new InternalExpressionException("'patterns' requires a loom menu");
+                return ScreenActions.patterns(loom);
         }
         DataSlot property = getProperty(propertyName);
         return NumericValue.of(property.get());
@@ -341,11 +472,46 @@ public class ScreenValue extends Value
 
     public Value modifyProperty(String propertyName, List<Value> lv)
     {
+        requireOpen();
+        if (Set.of("name", "open", "type", "player", "valid", "container_id", "state_id", "slot_count",
+                "cursor", "slots", "crafting_grid", "recipes", "trades", "patterns").contains(propertyName))
+        {
+            throw new InternalExpressionException("Screen property '" + propertyName + "' is read-only");
+        }
         DataSlot property = getProperty(propertyName);
         int intValue = NumericValue.asNumber(lv.get(0)).getInt();
         property.set(intValue);
         this.screenHandler.broadcastChanges();
         return Value.TRUE;
+    }
+
+    private void requireOpen()
+    {
+        if (!isOpen()) throw new InternalExpressionException("Screen is no longer the player's active menu");
+    }
+
+    private Value slots()
+    {
+        List<Value> result = new ArrayList<>();
+        for (Slot slot : screenHandler.slots)
+        {
+            result.add(MapValue.wrap(new HashMap<>(Map.of(
+                    StringValue.of("index"), NumericValue.of(slot.index),
+                    StringValue.of("inventory_slot"), NumericValue.of(slot.getContainerSlot()),
+                    StringValue.of("player_inventory"), BooleanValue.of(slot.container == player.getInventory()),
+                    StringValue.of("section"), StringValue.of(slot.getSection().name().toLowerCase(Locale.ROOT)),
+                    StringValue.of("x"), NumericValue.of(slot.x),
+                    StringValue.of("y"), NumericValue.of(slot.y),
+                    StringValue.of("active"), BooleanValue.of(slot.isActive()),
+                    StringValue.of("may_pickup"), BooleanValue.of(slot.mayPickup(player)),
+                    StringValue.of("max_count"), NumericValue.of(slot.getMaxStackSize())))));
+        }
+        return ListValue.wrap(result);
+    }
+
+    public AbstractContainerMenu getMenu()
+    {
+        return screenHandler;
     }
 
     public ServerPlayer getPlayer()
@@ -377,9 +543,28 @@ public class ScreenValue extends Value
     }
 
     @Override
+    public boolean equals(Object other)
+    {
+        return other instanceof ScreenValue screen && screen.player == player &&
+                screen.screenHandler == screenHandler && screen.generation == generation;
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return 31 * System.identityHashCode(screenHandler) + Long.hashCode(generation);
+    }
+
+    @Override
     public Tag toTag(boolean force, RegistryAccess regs)
     {
-        if (this.screenHandler == null)
+        if (reference.closed) return Value.NULL.toTag(true, regs);
+        return ServerThread.call(scriptServer.server, () -> menuTag(regs));
+    }
+
+    private Tag menuTag(RegistryAccess regs)
+    {
+        if (!isOpen())
         {
             return Value.NULL.toTag(true, regs);
         }
@@ -410,6 +595,11 @@ public class ScreenValue extends Value
         void onClose(ServerPlayer player);
 
         boolean onSelectRecipe(ServerPlayer player, RecipeHolder<?> recipe, boolean craftAll);
+
+        default boolean onAction(ServerPlayer player, String action, Map<Value, Value> data)
+        {
+            return false;
+        }
     }
 
     public static class ScreenHandlerInventory implements Container
@@ -447,7 +637,7 @@ public class ScreenValue extends Value
             {
                 return this.screenHandler.getCarried();
             }
-            return slot >= -1 && slot < this.getContainerSize() ? this.screenHandler.slots.get(slot).getItem() : ItemStack.EMPTY;
+            return slot >= 0 && slot < this.screenHandler.slots.size() ? this.screenHandler.slots.get(slot).getItem() : ItemStack.EMPTY;
         }
 
         @Override
@@ -521,6 +711,7 @@ public class ScreenValue extends Value
         @Override
         public void setChanged()
         {
+            screenHandler.broadcastChanges();
         }
 
         @Override
