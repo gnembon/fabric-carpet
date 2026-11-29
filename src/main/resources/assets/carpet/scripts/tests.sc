@@ -1,6 +1,7 @@
 // Scarpet tests are destructive: load this app in a disposable overworld.
 // Use /tests runall or /tests run <name>; single-test names are suggested without spaces.
 // Runs start on the next server tick so nested run() calls complete before their results are checked.
+// Player cases run last in a task and dock Minecraft access between normal ticks; do not use game_tick() in them.
 // /tests argument <type> <value> echoes a parsed command argument, e.g. /tests argument pos 10 64 -20.
 // /tests run argument_int checks one argument type; runall includes every built-in argument type.
 // Visual draw_shape cases use nearby player-relative positions, separate from the destructive fixtures.
@@ -33,6 +34,7 @@ __config() -> (
 import('tests_language', 'language_tests');
 import('tests_world', 'world_tests');
 import('tests_entities', 'entity_tests');
+import('tests_player', 'player_tests', 'player_tests_cleanup');
 import('tests_inventory', 'inventory_tests');
 import('tests_auxiliary', 'auxiliary_tests');
 import('tests_shapes', 'shape_tests');
@@ -49,6 +51,7 @@ _suites(p, origin) -> (
         ['language', _() -> language_tests()],
         ['world', _(outer(origin)) -> world_tests(origin)],
         ['entities', _(outer(p), outer(entity_origin)) -> entity_tests(p, entity_origin)],
+        ['player', _(outer(p), outer(entity_origin)) -> player_tests(p, entity_origin), true],
         ['inventory', _(outer(p), outer(inventory_origin)) -> inventory_tests(p, inventory_origin)],
         ['auxiliary', _(outer(p), outer(auxiliary_origin)) -> auxiliary_tests(p, auxiliary_origin)],
         ['shapes', _(outer(p)) -> shape_tests(p)]
@@ -63,7 +66,7 @@ _test_names() -> (
     names
 );
 
-_report(p, message, level) -> (
+_report(p, message, level) -> task_dock(
     print(p, message);
     logger(level, message)
 );
@@ -113,6 +116,30 @@ _run_suite(suite, p, wanted) -> (
     [passed, failed, length(cases)]
 );
 
+_finish_tests(p, wanted, passed, failed, found) -> (
+    if(wanted != null && found == 0,
+        _report(p, '[tests] Unknown test: ' + wanted, 'warn');
+        return(0)
+    );
+    _report(p, '[tests] ' + passed + ' passed, ' + failed + ' failed', 'info');
+    if(failed == 0, 1, 0)
+);
+
+_execute_tests(p, wanted, suites, totals) -> (
+    passed = totals:0;
+    failed = totals:1;
+    found = totals:2;
+    for(suites,
+        if(wanted == null || found == 0,
+            counts = _run_suite(_, p, wanted);
+            passed += counts:0;
+            failed += counts:1;
+            found += counts:2
+        )
+    );
+    _finish_tests(p, wanted, passed, failed, found)
+);
+
 _run_tests(wanted) -> (
     p = player();
     command = if(wanted == null, 'runall', 'run');
@@ -128,6 +155,10 @@ _run_tests(wanted) -> (
         _report(p, '[tests] Run the tests in a disposable overworld', 'warn');
         return(0)
     );
+    if(type(global_test_task) == 'task' && !task_completed(global_test_task),
+        _report(p, '[tests] A test run is already in progress', 'warn');
+        return(0)
+    );
 
     location = pos(p);
     y = min(system_info('world_top') - 8,
@@ -135,25 +166,32 @@ _run_tests(wanted) -> (
     origin = [floor(location:0) + 12, y, floor(location:2) + 12];
 
     if(wanted == null, _report(p, '[tests] Running destructive Scarpet tests', 'info'));
-    suites = _suites(p, origin);
     passed = 0;
     failed = 0;
     found = 0;
-    for(suites,
+    deferred = [];
+    for(_suites(p, origin),
         if(wanted == null || found == 0,
-            counts = _run_suite(_, p, wanted);
-            passed += counts:0;
-            failed += counts:1;
-            found += counts:2
+            if(length(_) > 2 && _:2,
+                put(deferred, null, _)
+            ,
+                counts = _run_suite(_, p, wanted);
+                passed += counts:0;
+                failed += counts:1;
+                found += counts:2
+            )
         )
     );
-    if(wanted != null && found == 0,
-        _report(p, '[tests] Unknown test: ' + wanted, 'warn');
-        return(0)
-    );
-    _report(p, '[tests] ' + passed + ' passed, ' + failed + ' failed', 'info');
-    if(failed == 0, 1, 0)
+    if(wanted != null && found > 0, deferred = []);
+    if(length(deferred) == 0,
+        _finish_tests(p, wanted, passed, failed, found)
+    ,
+        global_test_task = task_thread('scarpet_test_runner', '_execute_tests', p, wanted, deferred, [passed, failed, found]);
+        1
+    )
 );
+
+__on_close() -> player_tests_cleanup();
 
 runall() -> (schedule(1, '_run_tests', null); 1);
 run_test(name) -> (schedule(1, '_run_tests', name); 1);

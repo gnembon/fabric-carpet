@@ -1,0 +1,467 @@
+// These cases run off-thread. Dock world access, but wait outside the server thread.
+// Use a disposable world, stand still, and unload other event-cancelling apps.
+// Existing /player actions are stopped; inventory, location and movement state are restored.
+_pt_assert(condition, message) -> (
+    if(!condition, throw(message));
+    true
+);
+
+_pt_equal(actual, expected, label) ->
+    _pt_assert(actual == expected, label + ': expected ' + str(expected) + ', got ' + str(actual));
+
+// Catch assertions before they cross task_dock's thread boundary.
+_pt_check(check) -> (
+    result = task_dock(try([true, call(check)], 'exception', [false, str(_)]));
+    if(!result:0, throw(result:1));
+    result:1
+);
+
+// Event callbacks may enqueue a nested command, in which case run() returns null.
+_pt_run(p, action) -> task_dock(run('player ' + (p ~ 'command_name') + ' ' + action));
+
+_pt_command(p, action) -> (
+    result = _pt_run(p, action);
+    _pt_assert(result != null && result:2 == null && result:0 > 0,
+        'Command did not complete successfully: ' + action + ', result ' + str(result));
+    result
+);
+
+_pt_until(label, condition) -> (
+    deadline = time() + 5000;
+    while(time() < deadline, 1000,
+        if(task_dock(call(condition)), return(true));
+        sleep(10)
+    );
+    throw('Timed out waiting for ' + label)
+);
+
+_pt_ticks(count) -> (
+    target = task_dock(tick_time()) + count;
+    _pt_until('normal server ticks', _(outer(target)) -> tick_time() >= target)
+);
+
+// Let client acknowledgements settle before relying on a server-side pose or aim.
+_pt_stable(label, condition) -> (
+    observed = [null, 0];
+    _pt_until(label, _(outer(observed), outer(condition)) -> (
+        matches = call(condition);
+        if(!matches, observed:1 = 0);
+        tick = tick_time();
+        if(observed:0 != tick,
+            observed:0 = tick;
+            if(matches, observed:1 += 1)
+        );
+        matches && observed:1 >= 3
+    ))
+);
+
+_pt_restore_slot(p, slot, stack) -> (
+    if(stack == null, inventory_set(p, slot, 0),
+        inventory_set(p, slot, null, null, stack:2))
+);
+
+_pt_remove_handlers() -> (
+    if(type(global_pt_handlers) == 'list',
+        for(global_pt_handlers, handle_event(_, null));
+        global_pt_handlers = null
+    )
+);
+
+player_tests_cleanup() -> _pt_check(_() -> (
+    _pt_remove_handlers();
+    if(type(global_pt_fixture) != 'map', return());
+    saved = global_pt_fixture;
+    global_pt_fixture = null;
+    p = saved:'player';
+    _pt_command(p, 'stop');
+    _pt_assert(type(saved:'entities') == 'list', 'fixture entity tracking was overwritten');
+    for(saved:'entities',
+        if(!query(_, 'removed'), modify(_, 'remove'));
+        _pt_assert(query(_, 'removed'), 'fixture entity was not removed')
+    );
+    for(saved:'inventory', _pt_restore_slot(p, _i, _));
+    _pt_command(p, 'hotbar ' + (saved:'selected_slot' + 1));
+    modify(p, 'gamemode', saved:'gamemode');
+    modify(p, 'flying', saved:'flying');
+    modify(p, 'gravity', saved:'gravity');
+    modify(p, 'location', saved:'location');
+    modify(p, 'motion', saved:'motion');
+    if(saved:'sneaking', _pt_command(p, 'sneak'));
+    if(saved:'sprinting', _pt_command(p, 'sprint'))
+));
+
+_pt_fixture(p, origin, check) -> (
+    _pt_check(_(outer(p)) -> (
+        global_pt_fixture = {
+            'player' -> p, 'location' -> p ~ 'location', 'gamemode' -> p ~ 'gamemode',
+            'flying' -> p ~ 'flying', 'gravity' -> p ~ 'gravity', 'motion' -> p ~ 'motion',
+            'selected_slot' -> p ~ 'selected_slot', 'inventory' -> inventory_get(p),
+            'sneaking' -> p ~ 'sneaking', 'sprinting' -> p ~ 'sprinting', 'entities' -> []
+        }
+    ));
+    result = try([true, (
+        _pt_check(_(outer(p), outer(origin)) -> (
+            _pt_command(p, 'stop');
+            modify(p, 'gamemode', 'creative');
+            modify(p, 'flying', false);
+            modify(p, 'gravity', true);
+            volume(origin + [-2, 0, -2], origin + [2, 7, 3], set(_, 'air'));
+            volume(origin + [-2, -1, -2], origin + [2, -1, 3], set(_, 'stone'));
+            modify(p, 'location', origin:0 + 0.5, origin:1, origin:2 + 0.5, 0, 0);
+            modify(p, 'motion', 0, 0, 0);
+            for(inventory_get(p), inventory_set(p, _i, 0));
+            _pt_command(p, 'hotbar 1')
+        ));
+        _pt_stable('fixture position, ground contact and hotbar slot 0', _(outer(p), outer(origin)) ->
+            p ~ 'on_ground' && p ~ 'pose' == 'standing' && p ~ 'selected_slot' == 0 &&
+                abs((p ~ 'x') - origin:0 - 0.5) < 0.1 &&
+                abs((p ~ 'y') - origin:1) < 0.1 &&
+                abs((p ~ 'z') - origin:2 - 0.5) < 0.1
+        );
+        call(check)
+    )], 'exception', [false, str(_)]);
+    player_tests_cleanup();
+    if(!result:0, throw(result:1));
+    result:1
+);
+
+_pt_events(handlers, check) -> (
+    result = try([true, (
+        _pt_check(_(outer(handlers)) -> (
+            global_pt_handlers = keys(handlers);
+            for(pairs(handlers),
+                _pt_assert(handle_event(_:0, _:1), 'Unable to register ' + _:0)
+            )
+        ));
+        call(check)
+    )], 'exception', [false, str(_)]);
+    task_dock(_pt_remove_handlers());
+    if(!result:0, throw(result:1));
+    result:1
+);
+
+_pt_aim(p, position) ->
+    _pt_command(p, str('look at %f %f %f', position:0, position:1, position:2));
+
+_pt_block(p, origin) -> (
+    target = origin + [0, 1, 2];
+    task_dock(set(target, 'stone'));
+    _pt_aim(p, target + [0.5, 0.5, 0.5]);
+    _pt_stable('stone target in reach', _(outer(p), outer(target)) ->
+        query(p, 'trace') != null && type(query(p, 'trace')) == 'block' &&
+            pos(query(p, 'trace')) == target
+    );
+    target
+);
+
+_pt_cow(p, origin) -> (
+    cow = task_dock(
+        entity = spawn('cow', origin + [0.5, 0, 2.5], '{NoAI:1b,NoGravity:1b,Silent:1b}');
+        fixtures = global_pt_fixture:'entities';
+        put(fixtures, null, entity);
+        inventory_set(p, 0, 1, 'bucket');
+        entity
+    );
+    _pt_aim(p, origin + [0.5, 0.7, 2.5]);
+    _pt_stable('cow target in reach', _(outer(p), outer(cow)) -> query(p, 'trace') == cow);
+    cow
+);
+
+player_tests(p, origin) -> [
+    ['player hotbar event precedes one actual slot change', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p)) -> (
+            seen = [];
+            _pt_events({
+                'player_switches_slot' -> _(who, from, to, outer(seen)) ->
+                    put(seen, null, [who ~ 'uuid', from, to, who ~ 'selected_slot'])
+            }, _(outer(p), outer(seen)) -> _pt_check(_(outer(p), outer(seen)) -> (
+                _pt_command(p, 'hotbar 2');
+                _pt_command(p, 'hotbar 2');
+                _pt_equal(seen, [[p ~ 'uuid', 0, 1, 0]], 'hotbar events');
+                _pt_equal(p ~ 'selected_slot', 1, 'selected slot')
+            )))
+        ))
+    ],
+    ['player sneaking and sprinting events only report transitions', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p)) -> (
+            seen = [];
+            _pt_events({
+                'player_starts_sneaking' -> _(who, outer(seen)) -> put(seen, null, 'sneak'),
+                'player_stops_sneaking' -> _(who, outer(seen)) -> put(seen, null, 'unsneak'),
+                'player_starts_sprinting' -> _(who, outer(seen)) -> put(seen, null, 'sprint'),
+                'player_stops_sprinting' -> _(who, outer(seen)) -> put(seen, null, 'unsprint')
+            }, _(outer(p), outer(seen)) -> _pt_check(_(outer(p), outer(seen)) -> (
+                _pt_command(p, 'sneak');
+                _pt_command(p, 'sneak');
+                _pt_command(p, 'sprint');
+                _pt_command(p, 'sprint');
+                _pt_command(p, 'stop');
+                _pt_equal(seen, ['sneak', 'sprint', 'unsneak', 'unsprint'], 'movement events');
+                _pt_assert(!p ~ 'sneaking' && !p ~ 'sprinting', 'movement was not stopped')
+            )))
+        ))
+    ],
+    ['player explicit slot drops honor cancellation', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p)) -> (
+            before = task_dock(
+                inventory_set(p, 0, 3, 'stone');
+                inventory_set(p, 1, 2, 'dirt');
+                inventory_get(p)
+            );
+            seen = [];
+            _pt_events({
+                'player_drops_item' -> _(who, outer(seen)) -> (put(seen, null, 'item'); 'cancel'),
+                'player_drops_stack' -> _(who, outer(seen)) -> (put(seen, null, 'stack'); 'cancel')
+            }, _(outer(p), outer(before), outer(seen)) -> _pt_check(_(outer(p), outer(before), outer(seen)) -> (
+                _pt_command(p, 'drop mainhand');
+                _pt_command(p, 'dropStack 1');
+                _pt_command(p, 'drop all');
+                _pt_command(p, 'dropStack all');
+                _pt_equal(seen, ['item', 'stack', 'item', 'item', 'stack', 'stack'], 'slot drop events');
+                _pt_equal(inventory_get(p), before, 'inventory after cancelled drops')
+            )))
+        ))
+    ],
+    ['player scheduled drops and hand swaps honor cancellation', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p)) -> (
+            before = task_dock(inventory_set(p, 0, 3, 'stone'); inventory_get(p));
+            seen = [];
+            _pt_events({
+                'player_drops_item' -> _(who, outer(seen)) -> (put(seen, null, 'item'); 'cancel'),
+                'player_drops_stack' -> _(who, outer(seen)) -> (put(seen, null, 'stack'); 'cancel'),
+                'player_swaps_hands' -> _(who, outer(seen)) -> (put(seen, null, 'swap'); 'cancel')
+            }, _(outer(p), outer(before), outer(seen)) -> (
+                _pt_check(_(outer(p)) -> (
+                    _pt_command(p, 'drop once');
+                    _pt_command(p, 'dropStack once');
+                    _pt_command(p, 'swapHands once')
+                ));
+                _pt_until('drop and swap events', _(outer(seen)) -> length(seen) >= 3);
+                _pt_ticks(2);
+                _pt_check(_(outer(p), outer(seen), outer(before)) -> (
+                    _pt_equal(seen, ['item', 'stack', 'swap'], 'scheduled events');
+                    _pt_equal(inventory_get(p), before, 'inventory after cancelled actions')
+                ))
+            ))
+        ))
+    ],
+    ['player block use cancellation prevents fallback', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            target = _pt_block(p, origin);
+            seen = [];
+            _pt_events({
+                'player_right_clicks_block' -> _(who, stack, hand, clicked, face, hit, outer(seen)) ->
+                    (put(seen, null, [hand, pos(clicked)]); 'cancel'),
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) -> put(seen, null, 'unexpected fallback')
+            }, _(outer(p), outer(target), outer(seen)) -> (
+                _pt_command(p, 'use once');
+                _pt_until('block use event', _(outer(seen)) -> length(seen) > 0);
+                _pt_check(_(outer(seen), outer(target)) -> _pt_equal(seen, [['mainhand', target]], 'block use events'))
+            ))
+        ))
+    ],
+    ['player block attack cancellation prevents breaking', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            target = _pt_block(p, origin);
+            seen = [];
+            _pt_events({
+                'player_clicks_block' -> _(who, clicked, face, outer(seen)) ->
+                    (put(seen, null, pos(clicked)); _pt_run(who, 'stop'); 'cancel'),
+                'player_breaks_block' -> _(who, broken, outer(seen)) -> put(seen, null, 'unexpected break')
+            }, _(outer(p), outer(target), outer(seen)) -> (
+                _pt_command(p, 'attack continuous');
+                _pt_until('block click event', _(outer(seen)) -> length(seen) > 0);
+                _pt_check(_(outer(seen), outer(target)) -> (
+                    _pt_equal(seen, [target], 'cancelled mining events');
+                    _pt_equal(str(block(target)), 'stone', 'cancelled mining target')
+                ))
+            ))
+        ))
+    ],
+    ['player command mining emits click break and swing once', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            target = _pt_block(p, origin);
+            _pt_until('previous hand swing to finish', _(outer(p)) -> !p ~ 'swinging');
+            seen = [];
+            _pt_events({
+                'player_clicks_block' -> _(who, clicked, face, outer(seen)) -> put(seen, null, 'click'),
+                'player_breaks_block' -> _(who, broken, outer(seen)) -> (put(seen, null, 'break'); _pt_run(who, 'stop')),
+                'player_swings_hand' -> _(who, hand, outer(seen)) -> put(seen, null, hand)
+            }, _(outer(p), outer(target), outer(seen)) -> (
+                _pt_command(p, 'attack continuous');
+                _pt_until('block break and hand swing', _(outer(seen)) -> length(seen) >= 3);
+                _pt_check(_(outer(seen), outer(target)) -> (
+                    _pt_equal(seen, ['click', 'break', 'mainhand'], 'mining events');
+                    _pt_equal(str(block(target)), 'air', 'mined target')
+                ))
+            ))
+        ))
+    ],
+    ['player entity use cancellation blocks both hands', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            cow = _pt_cow(p, origin);
+            before = task_dock(inventory_get(p));
+            seen = [];
+            _pt_events({
+                'player_interacts_with_entity' -> _(who, target, hand, outer(seen)) ->
+                    (put(seen, null, [target ~ 'uuid', hand]); 'cancel'),
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) -> put(seen, null, 'unexpected fallback')
+            }, _(outer(p), outer(cow), outer(before), outer(seen)) -> (
+                _pt_command(p, 'use once');
+                _pt_until('entity interaction', _(outer(seen)) -> length(seen) > 0);
+                _pt_check(_(outer(p), outer(cow), outer(seen), outer(before)) -> (
+                    _pt_equal(seen, [[cow ~ 'uuid', 'mainhand']], 'cancelled entity interaction');
+                    _pt_equal(inventory_get(p), before, 'inventory after cancelled entity interaction')
+                ))
+            ))
+        ))
+    ],
+    ['player item release is emitted once and may stop actions', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            task_dock(inventory_set(p, 0, 1, 'spyglass'));
+            _pt_aim(p, origin + [0.5, 20, 0.5]);
+            seen = [];
+            _pt_events({
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) -> put(seen, null, ['use', stack:0, hand]),
+                'player_releases_item' -> _(who, stack, hand, outer(seen)) ->
+                    (put(seen, null, ['release', stack:0, hand]); _pt_run(who, 'stop'))
+            }, _(outer(p), outer(seen)) -> (
+                _pt_command(p, 'use once');
+                _pt_until('item use and release', _(outer(seen)) -> length(seen) >= 2);
+                _pt_check(_(outer(p), outer(seen)) -> (
+                    _pt_command(p, 'stop');
+                    _pt_command(p, 'stop');
+                    _pt_equal(seen, [['use', 'spyglass', 'mainhand'], ['release', 'spyglass', 'mainhand']], 'use and release events')
+                ))
+            ))
+        ))
+    ],
+    ['player successful entity use emits one interaction', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            cow = _pt_cow(p, origin);
+            seen = [];
+            _pt_events({
+                'player_interacts_with_entity' -> _(who, target, hand, outer(seen)) ->
+                    put(seen, null, [target ~ 'uuid', hand])
+            }, _(outer(p), outer(cow), outer(seen)) -> (
+                _pt_command(p, 'use once');
+                _pt_until('successful cow interaction', _(outer(seen)) -> length(seen) > 0);
+                _pt_check(_(outer(p), outer(cow), outer(seen)) -> (
+                    _pt_equal(seen, [[cow ~ 'uuid', 'mainhand']], 'entity interaction events');
+                    _pt_assert(inventory_find(p, 'milk_bucket') != null, 'cow interaction did not produce milk')
+                ))
+            ))
+        ))
+    ],
+    ['player event can replace actions without executing stale actions', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            _pt_aim(p, origin + [0.5, 20, 0.5]);
+            seen = [];
+            _pt_events({
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) -> (
+                    put(seen, null, ['use', tick_time()]);
+                    _pt_run(who, 'stop');
+                    _pt_run(who, 'swapHands once');
+                    'cancel'
+                ),
+                'player_drops_item' -> _(who, outer(seen)) ->
+                    (put(seen, null, ['unexpected drop', tick_time()]); 'cancel'),
+                'player_swaps_hands' -> _(who, outer(seen)) -> put(seen, null, ['swap', tick_time()])
+            }, _(outer(p), outer(seen)) -> (
+                _pt_check(_(outer(p)) -> (_pt_command(p, 'use once'); _pt_command(p, 'drop once')));
+                _pt_until('replacement action', _(outer(seen)) -> length(seen) >= 2);
+                _pt_check(_(outer(seen)) -> (
+                    _pt_equal(map(seen, _:0), ['use', 'swap'], 'replacement action events');
+                    _pt_assert(seen:1:1 > seen:0:1, 'replacement action ran in the same tick')
+                ))
+            ))
+        ))
+    ],
+    ['player item use cancellation prevents the offhand attempt', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            task_dock(inventory_set(p, 0, 1, 'spyglass'));
+            _pt_aim(p, origin + [0.5, 20, 0.5]);
+            before = task_dock(inventory_get(p));
+            seen = [];
+            _pt_events({
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) -> (put(seen, null, hand); 'cancel'),
+                'player_releases_item' -> _(who, stack, hand, outer(seen)) -> put(seen, null, 'unexpected release')
+            }, _(outer(p), outer(before), outer(seen)) -> (
+                _pt_command(p, 'use once');
+                _pt_until('item use event', _(outer(seen)) -> length(seen) > 0);
+                _pt_check(_(outer(p), outer(seen), outer(before)) -> (
+                    _pt_equal(seen, ['mainhand'], 'cancelled item use events');
+                    _pt_equal(inventory_get(p), before, 'inventory after cancelled item use')
+                ))
+            ))
+        ))
+    ],
+    ['player jump and airborne elytra request emit once', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            seen = [];
+            _pt_events({
+                'player_jumps' -> _(who, outer(seen)) -> put(seen, null, 'jump'),
+                'player_deploys_elytra' -> _(who, outer(seen)) -> put(seen, null, 'elytra')
+            }, _(outer(p), outer(origin), outer(seen)) -> (
+                _pt_command(p, 'jump once');
+                _pt_until('ground jump event', _(outer(seen)) -> length(seen) > 0);
+                task_dock(
+                    modify(p, 'gravity', false);
+                    modify(p, 'motion', 0, 0, 0);
+                    modify(p, 'location', origin:0 + 0.5, origin:1 + 3, origin:2 + 0.5, 0, 0)
+                );
+                _pt_stable('stable airborne fixture', _(outer(p), outer(origin)) ->
+                    !p ~ 'on_ground' && abs((p ~ 'y') - origin:1 - 3) < 0.1);
+                _pt_command(p, 'jump once');
+                _pt_until('elytra deployment request', _(outer(seen)) -> length(seen) >= 2);
+                _pt_check(_(outer(seen)) -> _pt_equal(seen, ['jump', 'elytra'], 'jump events'))
+            ))
+        ))
+    ],
+    ['player cancelled mining target does not retain the previous attempt', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            first_block = origin + [-1, 1, 2];
+            cancelled_block = origin + [1, 1, 2];
+            task_dock(set(first_block, 'stone'); set(cancelled_block, 'stone'); modify(p, 'gamemode', 'survival'));
+            seen = [];
+            _pt_events({
+                'player_clicks_block' -> _(who, clicked, face, outer(seen), outer(cancelled_block)) -> (
+                    put(seen, null, pos(clicked));
+                    if(pos(clicked) == cancelled_block, 'cancel')
+                )
+            }, _(outer(p), outer(first_block), outer(cancelled_block), outer(seen)) -> (
+                _pt_aim(p, first_block + [0.5, 0.5, 0.5]);
+                _pt_command(p, 'attack continuous');
+                _pt_until('first mining attempt', _(outer(seen), outer(first_block)) -> first(seen, _ == first_block) != null);
+                _pt_aim(p, cancelled_block + [0.5, 0.5, 0.5]);
+                _pt_until('cancelled mining attempt', _(outer(seen), outer(cancelled_block)) -> first(seen, _ == cancelled_block) != null);
+                _pt_aim(p, first_block + [0.5, 0.5, 0.5]);
+                _pt_until('restarted mining attempt', _(outer(seen), outer(first_block)) -> length(filter(seen, _ == first_block)) >= 2);
+                _pt_command(p, 'stop');
+                _pt_check(_(outer(seen), outer(first_block), outer(cancelled_block)) -> (
+                    _pt_equal(filter(seen, _ == first_block), [first_block, first_block], 'restarted mining events');
+                    _pt_equal(str(block(first_block)), 'stone', 'first mining target');
+                    _pt_equal(str(block(cancelled_block)), 'stone', 'cancelled mining target')
+                ))
+            ))
+        ))
+    ],
+    ['player lifecycle commands reject an awake living player', _(outer(p)) -> (
+        seen = [];
+        _pt_events({
+            'player_respawns' -> _(who, outer(seen)) -> put(seen, null, 'unexpected respawn'),
+            'player_wakes_up' -> _(who, outer(seen)) -> put(seen, null, 'unexpected wake')
+        }, _(outer(p), outer(seen)) -> _pt_check(_(outer(p), outer(seen)) -> (
+            _pt_assert(p ~ 'health' > 0 && p ~ 'pose' != 'sleeping', 'lifecycle fixture must be alive and awake');
+            uuid = p ~ 'uuid';
+            location = p ~ 'location';
+            respawn = _pt_run(p, 'respawn');
+            wake = _pt_run(p, 'wakeUp');
+            _pt_equal(seen, [], 'rejected lifecycle events');
+            _pt_equal(p ~ 'uuid', uuid, 'player identity');
+            _pt_equal(p ~ 'location', location, 'player location');
+            _pt_assert(respawn != null && respawn:0 == 0 && length(respawn:1) > 0, 'respawn was not rejected: ' + str(respawn));
+            _pt_assert(wake != null && wake:0 == 0 && length(wake:1) > 0, 'wakeUp was not rejected: ' + str(wake))
+        )))
+    )]
+];

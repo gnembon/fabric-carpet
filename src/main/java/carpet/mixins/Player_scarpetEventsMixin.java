@@ -73,7 +73,7 @@ public abstract class Player_scarpetEventsMixin extends LivingEntity
         {
             // consider using pos now?
             if(PLAYER_INTERACTS_WITH_ENTITY.onEntityHandAction((ServerPlayer) (Object)this, entity, hand)) {
-                cir.setReturnValue(InteractionResult.PASS);
+                cir.setReturnValue(InteractionResult.FAIL);
                 cir.cancel();
             }
         }

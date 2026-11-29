@@ -146,7 +146,7 @@ These are triggered with a player context. For apps with a `'player'` scope, the
 player. In apps with `global` scope they trigger once as well as a global event.
 
 ### `__on_player_uses_item(player, item_tuple, hand)`
-Triggers with a right click action. Event is triggered right after a server receives the packet, before the 
+Triggers with a right click action. Event is triggered when the server receives the request, before the
 game manages to do anything about it. Event triggers when player starts eating food, or starts drawing a bow.
 Use `player_finishes_using_item`, or `player_releases_item` to capture the end of these events.
 
@@ -156,7 +156,7 @@ Event is not triggered when a player places a block, for that use
 `player_right_clicks_block` or `player_places_block` event.
 
 ### `__on_player_releases_item(player, item_tuple, hand)`
-Player stops right-click-holding on an item that can be held. This event is a result of a client request.
+Player stops right-click-holding on an item that can be held.
 Example events that may cause it to happen is releasing a bow. The event is triggered after the game processes
 the request, however the `item_tuple` is provided representing the item that the player started with. You can use that and
 compare with the currently held item for a delta.
@@ -169,8 +169,8 @@ to the client, but before triggering it and its effects in game.
 This event can be cancelled by returning `'cancel'`, which prevents the player from finishing using the item.
 
 ### `__on_player_clicks_block(player, block, face)`
-Representing left-click attack on a block, usually signifying start of breaking of a block. Triggers right after the server
-receives a client packet, before anything happens on the server side.
+Representing left-click attack on a block, usually signifying start of breaking of a block. Triggers before the server
+processes the breaking request.
 
 This event can be cancelled by returning `'cancel'`, which stops the player from breaking a block.
   
@@ -201,8 +201,7 @@ adjusted.
  
 ### `__on_player_interacts_with_entity(player, entity, hand)`
 Triggered when player right clicks (interacts) with an entity, even if the entity has no vanilla interaction with the player or
-the item they are holding. The event is invoked after receiving a packet from the client, before anything happens server side
-with that interaction.
+the item they are holding. The event is invoked before the server processes that interaction.
 
 This event can be cancelled by returning `'cancel'`, which prevents the player interacting with the entity.
 
@@ -223,16 +222,16 @@ a client request, but before any items are moved from its inventory to the craft
 This event can be cancelled by returning `'cancel'`, which prevents the recipe from being moved into the crafting grid.
 
 ### `__on_player_switches_slot(player, from, to)`
-Triggered when a player changes their selected hotbar slot. Applied right after the server receives the message to switch 
-the slot.
+Triggered when a player changes their selected hotbar slot, before the selected slot changes.
 
 ### `__on_player_swaps_hands(player)`
-Triggered when a player sends a command to swap their offhand item. Executed before the effect is applied on the server.
+Triggered when a player requests a hand swap. Executed before the effect is applied on the server.
 
 This event can be cancelled by returning `'cancel'`, which prevents the hands from being swapped.
 
 ### `__on_player_swings_hand(player, hand)`
-Triggered when a player starts swinging their hand. The event typically triggers after a corresponding event that caused it 
+Triggered on the server when a player starts swinging their hand. `hand` is either `mainhand` or `offhand`.
+The event typically triggers after a corresponding event that caused it
 (`player_uses_item`, `player_breaks_block`, etc.), but it triggers also after some failed events, like attacking the air. When
 swinging continues as an effect of an action, no new swinging events will be issued until the swinging is stopped.
 
@@ -274,15 +273,14 @@ dimension and position.
  the player is eligible to respawn in the overworld, `player_respawns` will be triggered.
 
 ### `__on_player_rides(player, forward, strafe, jumping, sneaking)`
-Triggers when a server receives movement controls when riding vehicles. Its handled before the effects are applied
-server side.
+Triggers before movement controls for riding a vehicle are applied on the server.
 
 ### `__on_player_jumps(player)`
-Triggered when a game receives a jump input from the client, and the player is considered standing on the ground.
+Triggered when the server executes a player's jump from the ground.
 
 
 ### `__on_player_deploys_elytra(player)`
-Triggered when a server receives a request to deploy elytra, regardless if the flight was agreed upon server side..
+Triggered when a server receives a request to deploy elytra, regardless of whether flight is allowed.
 
 ### `__on_player_wakes_up(player)`
 Player wakes up from the bed mid sleep, but not when it is kicked out of bed because it finished sleeping.

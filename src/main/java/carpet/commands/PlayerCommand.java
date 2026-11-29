@@ -27,6 +27,8 @@ import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -69,6 +71,8 @@ public class PlayerCommand
                                 .then(argument("slot", IntegerArgument.integer(1, 9))
                                         .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgument.getInteger(c, "slot"))))))
                         .then(literal("kill").executes(PlayerCommand::kill))
+                        .then(literal("respawn").executes(PlayerCommand::respawn))
+                        .then(literal("wakeUp").executes(PlayerCommand::wakeUp))
                         .then(literal("shadow"). executes(PlayerCommand::shadow))
                         .then(literal("mount").executes(manipulation(ap -> ap.mount(true)))
                                 .then(literal("anything").executes(manipulation(ap -> ap.mount(false)))))
@@ -245,6 +249,43 @@ public class PlayerCommand
         if (cantReMove(context)) return 0;
         ServerPlayer player = getPlayer(context);
         player.kill(player.level());
+        return 1;
+    }
+
+    private static int respawn(CommandContext<CommandSourceStack> context)
+    {
+        if (cantManipulate(context)) return 0;
+        ServerPlayer player = getPlayer(context);
+        if (player instanceof EntityPlayerMPFake)
+        {
+            Messenger.m(context.getSource(), "r Only real players can respawn");
+            return 0;
+        }
+        if (player.getHealth() > 0 && !player.wonGame)
+        {
+            Messenger.m(context.getSource(), "r Player is not waiting to respawn");
+            return 0;
+        }
+        ((ServerPlayerInterface) player).getActionPack().stopAll();
+        player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        return 1;
+    }
+
+    private static int wakeUp(CommandContext<CommandSourceStack> context)
+    {
+        if (cantManipulate(context)) return 0;
+        ServerPlayer player = getPlayer(context);
+        if (player instanceof EntityPlayerMPFake || !player.connection.hasClientLoaded())
+        {
+            Messenger.m(context.getSource(), "r Player needs a connected, loaded client to wake up");
+            return 0;
+        }
+        if (!player.isSleeping())
+        {
+            Messenger.m(context.getSource(), "r Player is not sleeping");
+            return 0;
+        }
+        player.connection.handlePlayerCommand(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
         return 1;
     }
 
