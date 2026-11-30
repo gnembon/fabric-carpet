@@ -103,6 +103,12 @@ public class EntityPlayerActionPack
         return this;
     }
 
+    public boolean isContinuousUseActive()
+    {
+        Action action = actions.get(ActionType.USE);
+        return action != null && !action.done && action.isContinuous;
+    }
+
     public EntityPlayerActionPack setSneaking(boolean doSneak)
     {
         if (player.isShiftKeyDown() != doSneak)

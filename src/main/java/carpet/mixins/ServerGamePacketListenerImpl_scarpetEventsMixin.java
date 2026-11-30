@@ -1,6 +1,7 @@
 package carpet.mixins;
 
 import carpet.fakes.AbstractContainerMenuInterface;
+import carpet.fakes.ServerPlayerInterface;
 import carpet.script.utils.ScreenActions;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
@@ -156,6 +157,23 @@ public class ServerGamePacketListenerImpl_scarpetEventsMixin
             if(PLAYER_CLICKS_BLOCK.onBlockAction(player, packet.getPos(), packet.getDirection())) {
                 ci.cancel();
             }
+    }
+
+    @Inject(method = "handlePlayerAction", cancellable = true, at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayer;resetLastActionTime()V",
+            shift = At.Shift.AFTER
+    ))
+    private void onClientStoppedUsing(ServerboundPlayerActionPacket packet, CallbackInfo ci)
+    {
+        ServerboundPlayerActionPacket.Action action = packet.getAction();
+        // Clients may send both release and cancel packets when their use key is not held.
+        if ((action == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM
+                || action == ServerboundPlayerActionPacket.Action.CANCEL_USE_ITEM)
+                && ((ServerPlayerInterface) player).getActionPack().isContinuousUseActive())
+        {
+            ci.cancel();
+        }
     }
 
     @Redirect(method = "handlePlayerAction", at = @At(

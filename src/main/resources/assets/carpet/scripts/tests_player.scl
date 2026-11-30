@@ -1,6 +1,7 @@
 // These cases run off-thread. Dock world access, but wait outside the server thread.
 // Use a disposable world, stand still, and unload other event-cancelling apps.
-// Existing /player actions are stopped; inventory, location and movement state are restored.
+// Existing /player actions are stopped; inventory, location, movement, health and food state are restored.
+// Run continuous-use cases with a real connected player and the Use key released.
 _pt_assert(condition, message) -> (
     if(!condition, throw(message));
     true
@@ -86,6 +87,10 @@ player_tests_cleanup() -> _pt_check(_() -> (
     modify(p, 'gravity', saved:'gravity');
     modify(p, 'location', saved:'location');
     modify(p, 'motion', saved:'motion');
+    modify(p, 'hunger', saved:'hunger');
+    modify(p, 'saturation', saved:'saturation');
+    modify(p, 'exhaustion', saved:'exhaustion');
+    modify(p, 'health', saved:'health');
     if(saved:'sneaking', _pt_command(p, 'sneak'));
     if(saved:'sprinting', _pt_command(p, 'sprint'))
 ));
@@ -96,6 +101,8 @@ _pt_fixture(p, origin, check) -> (
             'player' -> p, 'location' -> p ~ 'location', 'gamemode' -> p ~ 'gamemode',
             'flying' -> p ~ 'flying', 'gravity' -> p ~ 'gravity', 'motion' -> p ~ 'motion',
             'selected_slot' -> p ~ 'selected_slot', 'inventory' -> inventory_get(p),
+            'hunger' -> p ~ 'hunger', 'saturation' -> p ~ 'saturation',
+            'exhaustion' -> p ~ 'exhaustion', 'health' -> p ~ 'health',
             'sneaking' -> p ~ 'sneaking', 'sprinting' -> p ~ 'sprinting', 'entities' -> []
         }
     ));
@@ -332,6 +339,67 @@ player_tests(p, origin) -> [
                     _pt_command(p, 'stop');
                     _pt_command(p, 'stop');
                     _pt_equal(seen, [['use', 'spyglass', 'mainhand'], ['release', 'spyglass', 'mainhand']], 'use and release events')
+                ))
+            ))
+        ))
+    ],
+    ['player continuous use finishes eating without holding the use key', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            task_dock(
+                modify(p, 'gamemode', 'survival');
+                modify(p, 'health', 20);
+                modify(p, 'hunger', 10);
+                modify(p, 'saturation', 0);
+                modify(p, 'exhaustion', 0);
+                inventory_set(p, 0, 1, 'bread')
+            );
+            _pt_aim(p, origin + [0.5, 20, 0.5]);
+            seen = [];
+            _pt_events({
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) ->
+                    if(stack:0 == 'bread', put(seen, null, 'use')),
+                'player_finishes_using_item' -> _(who, stack, hand, outer(seen)) ->
+                    if(stack:0 == 'bread', put(seen, null, 'finish')),
+                'player_releases_item' -> _(who, stack, hand, outer(seen)) ->
+                    if(stack:0 == 'bread', put(seen, null, 'unexpected release'))
+            }, _(outer(p), outer(seen)) -> (
+                _pt_command(p, 'use continuous');
+                _pt_until('food consumed', _(outer(p)) ->
+                    inventory_get(p, 0) == null && p ~ 'hunger' >= 15);
+                _pt_check(_(outer(p), outer(seen)) -> (
+                    _pt_command(p, 'stop');
+                    _pt_equal(seen, ['use', 'finish'], 'continuous eating events')
+                ))
+            ))
+        ))
+    ],
+    ['player continuous bow use holds until stop releases one arrow', _(outer(p), outer(origin)) ->
+        _pt_fixture(p, origin, _(outer(p), outer(origin)) -> (
+            task_dock(inventory_set(p, 0, 1, 'bow'); inventory_set(p, 1, 1, 'arrow'));
+            _pt_aim(p, origin + [0.5, 20, 0.5]);
+            before = task_dock(entity_area('arrow', p, [8, 32, 8]));
+            seen = [];
+            _pt_events({
+                'player_uses_item' -> _(who, stack, hand, outer(seen)) ->
+                    if(stack:0 == 'bow', put(seen, null, 'use')),
+                'player_releases_item' -> _(who, stack, hand, outer(seen)) ->
+                    if(stack:0 == 'bow', put(seen, null, 'release'))
+            }, _(outer(p), outer(before), outer(seen)) -> (
+                _pt_command(p, 'use continuous');
+                _pt_until('bow draw started', _(outer(seen)) -> length(seen) > 0);
+                _pt_ticks(25);
+                _pt_check(_(outer(p), outer(before), outer(seen)) -> (
+                    arrows = filter(entity_area('arrow', p, [8, 32, 8]), (before ~ _) == null);
+                    fixtures = global_pt_fixture:'entities';
+                    for(arrows, put(fixtures, null, _));
+                    _pt_equal(seen, ['use'], 'bow stays drawn without client release events');
+                    _pt_equal(length(arrows), 0, 'arrows before explicit release');
+                    _pt_command(p, 'stop');
+                    arrows = filter(entity_area('arrow', p, [8, 32, 8]), (before ~ _) == null);
+                    for(arrows, put(fixtures, null, _));
+                    _pt_equal(length(arrows), 1, 'arrow fired on explicit release');
+                    _pt_command(p, 'stop');
+                    _pt_equal(seen, ['use', 'release'], 'one bow release despite repeated stop')
                 ))
             ))
         ))
