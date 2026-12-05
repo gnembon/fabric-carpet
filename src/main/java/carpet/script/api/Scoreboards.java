@@ -18,6 +18,7 @@ import com.google.common.collect.Lists;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import com.mojang.serialization.DataResult;
@@ -41,7 +42,7 @@ import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Team;
 import net.minecraft.world.scores.TeamColor;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public class Scoreboards
 {
@@ -258,7 +259,7 @@ public class Scoreboards
                 case "render_type" -> {
                     if (modify)
                     {
-                        ObjectiveCriteria.RenderType renderType = ObjectiveCriteria.RenderType.byId(setValue.getString().toLowerCase());
+                        ObjectiveCriteria.RenderType renderType = ObjectiveCriteria.RenderType.byId(setValue.getString().toLowerCase(Locale.ROOT));
                         if (objective.getRenderType().equals(renderType))
                         {
                             return Value.FALSE;
@@ -443,7 +444,7 @@ public class Scoreboards
                     {
                         throw new InternalExpressionException("'team_property' requires a string as the third argument for the property " + propertyVal.getString());
                     }
-                    TeamColor teamColor = TeamColor.byName(settingVal.getString().toLowerCase());
+                    TeamColor teamColor = TeamColor.byName(settingVal.getString().toLowerCase(Locale.ROOT));
                     //DataResult<TextColor> color = TextColor.parseColor(settingVal.getString().toUpperCase());
                     //ChatFormatting color = ChatFormatting.valueOf(settingVal.getString().toUpperCase());;
                     if (teamColor == null)
@@ -708,8 +709,7 @@ public class Scoreboards
         });
     }
 
-    @Nullable
-    private static Team.CollisionRule getCollisionRule(Value settingVal)
+    private static Team.@Nullable CollisionRule getCollisionRule(Value settingVal)
     {
 
         final String string = settingVal.getString();
@@ -723,8 +723,7 @@ public class Scoreboards
         return null;
     }
 
-    @Nullable
-    private static Team.Visibility getVisibility(Value settingVal)
+    private static Team.@Nullable Visibility getVisibility(Value settingVal)
     {
 
         final String string = settingVal.getString();

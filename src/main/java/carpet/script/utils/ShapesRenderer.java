@@ -5,8 +5,6 @@ import carpet.script.external.Carpet;
 import carpet.script.utils.shapes.ShapeDirection;
 
 import com.google.common.collect.ImmutableMap;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -22,19 +20,16 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
-import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.multiplayer.ClientLevel;
 //import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.entity.DisplayRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -54,15 +49,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4fStack;
-import org.joml.Matrix4fc;
-import org.joml.Quaternionf;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 public class ShapesRenderer
 {
     private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<RenderedShape<? extends ShapeDispatcher.ExpiringShape>>> shapes;
     private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<RenderedShape<? extends ShapeDispatcher.ExpiringShape>>> labels;
     private final Minecraft client;
+    private boolean hasAlwaysOnTopShapes;
 
     private final Map<String, BiFunction<Minecraft, ShapeDispatcher.ExpiringShape, RenderedShape<? extends ShapeDispatcher.ExpiringShape>>> renderedShapes = ImmutableMap.<String, BiFunction<Minecraft, ShapeDispatcher.ExpiringShape, RenderedShape<? extends ShapeDispatcher.ExpiringShape>>>builder()
             .put("line", RenderedLine::new)
@@ -111,18 +106,19 @@ public class ShapesRenderer
         labels = new HashMap<>();
     }
 
-    public void render(SubmitNodeStorage submitNodeStorage, LevelRenderState cameraa, Matrix4fc matrix4f, float partialTick)
+    public void render(SubmitNodeStorage submitNodeStorage, LevelRenderState levelRenderState, float partialTick)
     {
+        hasAlwaysOnTopShapes = false;
         Runnable token = Carpet.startProfilerSection("Scarpet client");
-        // posestack is not needed anymore - left as TODO to cleanup later
+        // The feature pipeline applies the view rotation to these camera-relative poses.
         PoseStack matrices = new PoseStack();
 
-        Camera camera = this.client.gameRenderer.mainCamera();
         ClientLevel iWorld = this.client.level;
         ResourceKey<Level> dimensionType = iWorld.dimension();
         if ((shapes.get(dimensionType) == null || shapes.get(dimensionType).isEmpty()) &&
                 (labels.get(dimensionType) == null || labels.get(dimensionType).isEmpty()))
         {
+            token.run();
             return;
         }
         long currentTime = client.level.getGameTime();
@@ -142,30 +138,26 @@ public class ShapesRenderer
         //RenderSystem.enablePolygonOffset();
 
         // render
-        double cameraX = camera.position().x;
-        double cameraY = camera.position().y;
-        double cameraZ = camera.position().z;
+        Vec3 cameraPos = levelRenderState.cameraRenderState.pos;
+        double cameraX = cameraPos.x;
+        double cameraY = cameraPos.y;
+        double cameraZ = cameraPos.z;
         boolean entityBoxes = client.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES);
 
         final DrawableGizmoPrimitives normal = new DrawableGizmoPrimitives();
         final DrawableGizmoPrimitives onTop = new DrawableGizmoPrimitives();
 
-        if (!shapes.isEmpty())
+        if (shapes.containsKey(dimensionType))
         {
             shapes.get(dimensionType).long2ObjectEntrySet().removeIf(
                     entry -> entry.getValue().isExpired(currentTime)
             );
-            Matrix4fStack matrixStack = RenderSystem.getModelViewStack();
-            matrixStack.pushMatrix();
-            //matrixStack.mul(matrices.last().pose());
-            matrixStack.mul(matrix4f);
-
             // lines
             //RenderSystem.lineWidth(0.5F);
             shapes.get(dimensionType).values().forEach(s -> {
                 if ((!s.shape.debug || entityBoxes) && s.shouldRender(dimensionType))
                 {
-                    s.renderLines(matrices, cameraX, cameraY, cameraZ, partialTick, cameraa, s.shape.seethrough ? onTop : normal, submitNodeStorage );
+                    s.renderLines(matrices, cameraX, cameraY, cameraZ, partialTick, levelRenderState, s.shape.seethrough ? onTop : normal, submitNodeStorage );
                 }
             });
             // faces
@@ -176,10 +168,8 @@ public class ShapesRenderer
                 }
             });
             //RenderSystem.lineWidth(1.0F);
-            matrixStack.popMatrix();
-
         }
-        if (!labels.isEmpty())
+        if (labels.containsKey(dimensionType))
         {
             labels.get(dimensionType).long2ObjectEntrySet().removeIf(
                     entry -> entry.getValue().isExpired(currentTime)
@@ -187,7 +177,7 @@ public class ShapesRenderer
             labels.get(dimensionType).values().forEach(s -> {
                 if ((!s.shape.debug || entityBoxes) && s.shouldRender(dimensionType))
                 {
-                    s.renderLines(matrices, cameraX, cameraY, cameraZ, partialTick, cameraa, s.shape.seethrough ? onTop : normal, submitNodeStorage );
+                    s.renderLines(matrices, cameraX, cameraY, cameraZ, partialTick, levelRenderState, s.shape.seethrough ? onTop : normal, submitNodeStorage );
                 }
             });
         }
@@ -196,18 +186,10 @@ public class ShapesRenderer
 
 
 
-        normal.submit(submitNodeStorage, cameraa.cameraRenderState, false);
+        normal.submit(submitNodeStorage, levelRenderState.cameraRenderState, false);
+        onTop.submit(submitNodeStorage, levelRenderState.cameraRenderState, true);
+        hasAlwaysOnTopShapes = !onTop.isEmpty();
         //bufferSource.uploadAndDraw();
-
-        if (false) {
-            final RenderTarget mainRenderTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-            RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(mainRenderTarget.getDepthTexture(), 1.0);
-            onTop.submit(submitNodeStorage, cameraa.cameraRenderState, true);
-            //bufferSource.uploadAndDraw();
-
-            RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTexture(), 1.0);
-
-        }
 
 
         ////RenderSystem.enableCull();
@@ -215,6 +197,11 @@ public class ShapesRenderer
         ////RenderSystem.enableBlend();
         ////RenderSystem.defaultBlendFunc();
         token.run();
+    }
+
+    public boolean hasAlwaysOnTopShapes()
+    {
+        return hasAlwaysOnTopShapes;
     }
 
     public void addShapes(ListTag tag)
@@ -262,6 +249,7 @@ public class ShapesRenderer
 
     public void reset()
     {
+        hasAlwaysOnTopShapes = false;
         shapes.values().forEach(Long2ObjectOpenHashMap::clear);
         labels.values().forEach(Long2ObjectOpenHashMap::clear);
     }
@@ -279,8 +267,8 @@ public class ShapesRenderer
     {
         protected T shape;
         protected Minecraft client;
-        long expiryTick;
-        double renderEpsilon;
+        protected long expiryTick;
+        protected double renderEpsilon;
 
         public abstract void renderLines(PoseStack matrices, double cx, double cy, double cz, float partialTick, LevelRenderState levelRenderState, DrawableGizmoPrimitives primitives, SubmitNodeStorage submitNodeStorage);
 
@@ -367,14 +355,12 @@ public class ShapesRenderer
             Camera camera1 = client.gameRenderer.mainCamera();
 
             matrices.pushPose();
+            matrices.translate(v1.x - cx, v1.y - cy, v1.z - cz);
             if (!isitem)// blocks should use its center as the origin
             {
                 matrices.translate(0.5, 0.5, 0.5);
             }
 
-            matrices.rotate(camera1.rotation().conjugate(new Quaternionf()));
-
-            matrices.translate(v1.x - cx, v1.y - cy, v1.z - cz);
             rotatePoseStackByShapeDirection(matrices, shape.facing, camera1, isitem ? v1 : v1.add(0.5, 0.5, 0.5));
             if (shape.tilt != 0.0f)
             {
@@ -419,7 +405,6 @@ public class ShapesRenderer
                 // draw the block itself
                 if (blockState.getRenderShape() == RenderShape.MODEL)
                 {
-                    // this is equally wrong position wise as the BE type - need to investigate
                     //var blockRenderDispatcher = client.getBlockRenderer();
 
 
@@ -459,19 +444,8 @@ public class ShapesRenderer
                         BlockEntityRenderState state = client.getBlockEntityRenderDispatcher().tryExtractRenderState(BlockEntity, partialTick, null, true);
 
 
-                        // levelRenderer;;submitBlockEntities does a weird transpose
-
                         if (blockEntityRenderer != null && state != null)
                         {
-                            // testme partial positions
-                            //final Vec3 cameraPos = levelRenderState.cameraRenderState.pos;
-                            //final double camX = cameraPos.x();
-                            //final double camY = cameraPos.y();
-                            //final double camZ = cameraPos.z();
-                            //matrices.translate(blockPos.getX() - camX, blockPos.getY() - camY, blockPos.getZ() - camZ);
-                            //matrices.mulPose(levelRenderState.cameraRenderState.);
-
-
                             blockEntityRenderer.submit(state, matrices,submitNodeStorage, levelRenderState.cameraRenderState);
                             //blockEntityRenderer.submit(BlockEntity, partialTick,
                             //        matrices, light, OverlayTexture.NO_OVERLAY, camera1.getPosition(), null, client.gameRenderer.getFeatureRenderDispatcher().getSubmitNodeStorage());
@@ -484,8 +458,6 @@ public class ShapesRenderer
                 if (shape.item != null)
                 {
                     // draw the item
-                    // this seems to not work now
-
                     final ItemStackRenderState itemState = new ItemStackRenderState();
                     client.getItemModelResolver().updateForTopItem(itemState, shape.item, ItemDisplayContext.FIXED, client.level, null, 0);
                     itemState.submit(matrices, submitNodeStorage, light, OverlayTexture.NO_OVERLAY, EntityRenderState.NO_OUTLINE);
@@ -528,21 +500,12 @@ public class ShapesRenderer
             Vec3 v1 = shape.relativiseRender(client.level, shape.pos, partialTick);
             Camera camera1 = client.gameRenderer.mainCamera();
             Font textRenderer = client.font;
-            if (shape.doublesided)
-            {
-                //// RenderSystem.disableCull(); TODO culling
-            }
-            else
-            {
-                //// RenderSystem.enableCull();
-            }
             matrices.pushPose();
             matrices.translate(v1.x - cx, v1.y - cy, v1.z - cz);
 
             rotatePoseStackByShapeDirection(matrices, shape.facing, camera1, v1);
 
             matrices.scale(shape.size * 0.0025f, -shape.size * 0.0025f, shape.size * 0.0025f);
-            //RenderSystem.scalef(shape.size* 0.0025f, -shape.size*0.0025f, shape.size*0.0025f);
             if (shape.tilt != 0.0f)
             {
                 matrices.rotate(Axis.ZP.rotationDegrees(shape.tilt));
@@ -556,51 +519,38 @@ public class ShapesRenderer
                 matrices.rotate(Axis.YP.rotationDegrees(shape.turn));
             }
             matrices.translate(-10 * shape.indent, -10 * shape.height - 9, (-10 * renderEpsilon) - 10 * shape.raise);
-            //if (visibleThroughWalls) RenderSystem.disableDepthTest();
-            matrices.scale(-1, 1, 1);
-            //RenderSystem.applyModelViewMatrix(); // passed matrix directly to textRenderer.draw, not AffineTransformation.identity().getMatrix(),
+            // The camera quaternion already supplies the vanilla text orientation.
+            if (shape.facing != ShapeDirection.CAMERA)
+            {
+                matrices.scale(-1, 1, -1);
+            }
 
             float text_x = 0;
             if (shape.align == 0)
             {
-                text_x = (float) -textRenderer.width(shape.value.getString()) / 2.0F;
+                text_x = (float) -textRenderer.width(shape.value) / 2.0F;
             }
             else if (shape.align == 1)
             {
-                text_x = (float) -textRenderer.width(shape.value.getString());
+                text_x = (float) -textRenderer.width(shape.value);
             }
-            //try (ByteBufferBuilder bbb = new ByteBufferBuilder(RenderType.TRANSIENT_BUFFER_SIZE))
-            //{
-	            //MultiBufferSource.BufferSource immediate = Minecraft.getInstance().gameRenderer.renderBuffers().bufferSource();
-
-	            // text doesn't appear if backgroud is set
-	            ///script run draw_shape('label', 100, 'pos', [200, 100, 200], 'text', 'Hewwo World!', 'color', 0xffffffff, 'fill', 0x33333333)
-	            //textRenderer.drawInBatch(shape.value, text_x, 0.0F, shape.textcolor, false, matrices.last().pose(), immediate, Font.DisplayMode.SEE_THROUGH, shape.textbck, 15728880);
-
-            final Font.PreparedText preparedText = textRenderer.prepareText(shape.value.getVisualOrderText(), text_x, 0.0F, shape.textcolor, false, false,0);
-
-            /*preparedText.visit(new Font.GlyphVisitor() {
-                @Override
-                public void acceptRenderable(final TextRenderable renderable) {
-                    final VertexConsumer buffer = getVertexBuilder(renderable.renderType(Font.DisplayMode.NORMAL));
-                    renderable.render(matrices.last().pose(), buffer, LightCoordsUtil.FULL_BRIGHT, false);
+            Matrix4f pose = matrices.last().pose();
+            // Respect sidedness after applying the label's facing and local transforms.
+            Vector3f normal = new Vector3f(pose.m00(), pose.m01(), pose.m02())
+                    .cross(pose.m10(), pose.m11(), pose.m12());
+            boolean frontFacing = normal.dot(pose.m30(), pose.m31(), pose.m32()) > 0.0f;
+            if (shape.doublesided || frontFacing)
+            {
+                // Reverse both the glyph winding and background depth for the rear view.
+                if (!frontFacing)
+                {
+                    matrices.scale(-1, 1, -1);
                 }
-            });
-
-                preparedText.visit(new Font.GlyphVisitor() {
-                @Override
-                public void acceptRenderable(final TextRenderable renderable) {
-                    //final VertexConsumer buffer = immediate.getBuffer(renderable.renderType(Font.DisplayMode.NORMAL));
-                    renderable.render(matrices.last().pose(), buffer, LightCoordsUtil.FULL_BRIGHT, false);
-                }
-            });
-
-             */
-
-                //immediate.uploadAndDraw();
-            //}
+                submitNodeStorage.submitText(matrices, text_x, 0.0F, shape.value.getVisualOrderText(), false,
+                        shape.seethrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL,
+                        LightCoordsUtil.FULL_BRIGHT, shape.textcolor, shape.textbck, EntityRenderState.NO_OUTLINE);
+            }
             matrices.popPose();
-            ////RenderSystem.enableCull();
         }
 
         @Override
@@ -691,24 +641,22 @@ public class ShapesRenderer
 
     public static class RenderedPolyface extends RenderedShape<ShapeDispatcher.Polyface>
     {
-        // mode now can only be 4, 5, or 6
-        //private static final VertexFormat.Mode[] faceIndices = new VertexFormat.Mode[]{
-        //        Mode.LINES, Mode.LINES, Mode.DEBUG_LINES, Mode.DEBUG_LINE_STRIP, Mode.TRIANGLES, Mode.TRIANGLE_STRIP, Mode.TRIANGLE_FAN, Mode.QUADS};
-
-        private static final RenderType [] renderTypes = new RenderType[] {
-                RenderTypes.lines(),
-                RenderTypes.lines(),
-                RenderTypes.lines(),
-                RenderTypes.lines(),
-                RenderTypes.debugTriangleFan(), // TODO wrong
-                RenderTypes.debugTriangleFan(), // TODO wrong
-                RenderTypes.debugTriangleFan(),
-                RenderTypes.debugQuads()
-        };
-
         public RenderedPolyface(Minecraft client, ShapeDispatcher.ExpiringShape shape)
         {
             super(client, (ShapeDispatcher.Polyface) shape);
+        }
+
+        private Vec3[] vertices(float partialTick)
+        {
+            Vec3[] vertices = new Vec3[shape.vertexList.size()];
+            for (int i = 0; i < vertices.length; i++)
+            {
+                Vec3 vertex = shape.vertexList.get(i);
+                vertices[i] = shape.relative.get(i)
+                        ? shape.relativiseRender(client.level, vertex, partialTick)
+                        : vertex;
+            }
+            return vertices;
         }
 
         @Override
@@ -718,33 +666,7 @@ public class ShapesRenderer
             {
                 return;
             }
-
-            if (shape.doublesided)
-            {
-                ////RenderSystem.disableCull(); // todo culling
-            }
-            else
-            {
-                ////RenderSystem.enableCull();
-            }
-
-            //BufferBuilder builder = tesselator.begin(faceIndices[shape.mode], DefaultVertexFormat.POSITION_COLOR);
-            for (int i = 0; i < shape.vertexList.size(); i++)
-            {
-                Vec3 vec = shape.vertexList.get(i);
-                if (shape.relative.get(i))
-                {
-                    vec = shape.relativiseRender(client.level, vec, partialTick);
-                }
-                //builder.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.fr, shape.fg, shape.fb, shape.fa);
-            }
-            //drawWithShader(builder.buildOrThrow(), renderTypes[shape.mode]);
-
-            ////RenderSystem.disableCull();
-            ////RenderSystem.depthMask(false);
-            //RenderSystem.enableDepthTest();
-
-
+            drawPolygonFaces(primitives, vertices(partialTick), shape.mode, shape.doublesided, shape.fargb);
         }
 
         @Override
@@ -755,124 +677,7 @@ public class ShapesRenderer
             {
                 return;
             }
-
-            if (shape.mode == 6)
-            {
-                //BufferBuilder builder = tesselator.begin(VertexFormat.Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-                Vec3 vec0 = null;
-                for (int i = 0; i < shape.vertexList.size(); i++)
-                {
-                    Vec3 vec = shape.vertexList.get(i);
-                    if (shape.relative.get(i))
-                    {
-                        vec = shape.relativiseRender(client.level, vec, partialTick);
-                    }
-                    if (i == 0)
-                    {
-                        vec0 = vec;
-                    }
-                    //builder.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                }
-                //builder.addVertex((float) (vec0.x() - cx), (float) (vec0.y() - cy), (float) (vec0.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                //drawWithShader(builder.buildOrThrow(), RenderType.debugLineStrip(1));
-                if (shape.inneredges)
-                {
-                    //BufferBuilder builderr = tesselator.begin(Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-                    for (int i = 1; i < shape.vertexList.size() - 1; i++)
-                    {
-                        Vec3 vec = shape.vertexList.get(i);
-                        if (shape.relative.get(i))
-                        {
-                            vec = shape.relativiseRender(client.level, vec, partialTick);
-                        }
-                        //builderr.addVertex((float) (vec0.x() - cx), (float) (vec0.y() - cy), (float) (vec0.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                        //builderr.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                        //builderr.addVertex((float) (vec0.x() - cx), (float) (vec0.y() - cy), (float) (vec0.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                    }
-                    //drawWithShader(builderr.buildOrThrow(), RenderType.debugLineStrip(1));
-                }
-                return;
-            }
-            if (shape.mode == 5)
-            {
-                //BufferBuilder builder = tesselator.begin(VertexFormat.Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-                Vec3 vec = shape.vertexList.get(1);
-                if (shape.relative.get(1))
-                {
-                    vec = shape.relativiseRender(client.level, vec, partialTick);
-                }
-                //builder.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                int i;
-                for (i = 0; i < shape.vertexList.size(); i += 2)
-                {
-                    vec = shape.vertexList.get(i);
-                    if (shape.relative.get(i))
-                    {
-                        vec = shape.relativiseRender(client.level, vec, partialTick);
-                    }
-                    //builder.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                }
-                i = shape.vertexList.size() - 1;
-                for (i -= 1 - i % 2; i > 0; i -= 2)
-                {
-                    vec = shape.vertexList.get(i);
-                    if (shape.relative.get(i))
-                    {
-                        vec = shape.relativiseRender(client.level, vec, partialTick);
-                    }
-                    //builder.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                }
-                if (shape.inneredges)
-                {
-                    for (i = 2; i < shape.vertexList.size() - 1; i++)
-                    {
-                        vec = shape.vertexList.get(i);
-                        if (shape.relative.get(i))
-                        {
-                            vec = shape.relativiseRender(client.level, vec, partialTick);
-                        }
-                        //builder.addVertex((float) (vec.x() - cx), (float) (vec.y() - cy), (float) (vec.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                    }
-                }
-                //drawWithShader(builder.buildOrThrow(), RenderType.debugLineStrip(1));
-                return;
-            }
-            if (shape.mode == 4)
-            {
-                //
-                for (int i = 0; i < shape.vertexList.size(); i++)
-                {
-                    //BufferBuilder builder = tesselator.begin(Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-                    Vec3 vecA = shape.vertexList.get(i);
-                    if (shape.relative.get(i))
-                    {
-                        vecA = shape.relativiseRender(client.level, vecA, partialTick);
-                    }
-                    i++;
-                    Vec3 vecB = shape.vertexList.get(i);
-                    if (shape.relative.get(i))
-                    {
-                        vecB = shape.relativiseRender(client.level, vecB, partialTick);
-                    }
-                    i++;
-                    Vec3 vecC = shape.vertexList.get(i);
-                    if (shape.relative.get(i))
-                    {
-                        vecC = shape.relativiseRender(client.level, vecC, partialTick);
-                    }
-                    //builder.addVertex((float) (vecA.x() - cx), (float) (vecA.y() - cy), (float) (vecA.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                    //builder.addVertex((float) (vecB.x() - cx), (float) (vecB.y() - cy), (float) (vecB.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-
-                    //builder.addVertex((float) (vecB.x() - cx), (float) (vecB.y() - cy), (float) (vecB.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                    //builder.addVertex((float) (vecC.x() - cx), (float) (vecC.y() - cy), (float) (vecC.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-
-                    //builder.addVertex((float) (vecC.x() - cx), (float) (vecC.y() - cy), (float) (vecC.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-                    //builder.addVertex((float) (vecA.x() - cx), (float) (vecA.y() - cy), (float) (vecA.z() - cz)).setColor(shape.r, shape.g, shape.b, shape.a);
-
-                    //drawWithShader(builder.buildOrThrow(), RenderType.debugLineStrip(1));
-                }
-                //drawWithShader(builder.buildOrThrow(), RenderType.debugLineStrip(1));
-            }
+            drawPolygonWireframe(primitives, vertices(partialTick), shape.mode, shape.inneredges, shape.argb, shape.lineWidth);
         }
     }
 
@@ -948,7 +753,7 @@ public class ShapesRenderer
             drawCylinderFaces(primitives,
                     (float) (vc.x - dir * renderEpsilon), (float) (vc.y - dir * renderEpsilon), (float) (vc.z - dir * renderEpsilon),
                     (float) (shape.radius + renderEpsilon), (float) (shape.height + 2 * dir * renderEpsilon), shape.axis,
-                    shape.subdivisions, shape.radius == 0,
+                    shape.subdivisions, shape.height == 0,
                     shape.fargb);
         }
     }
@@ -1036,14 +841,89 @@ public class ShapesRenderer
         }
     }
 
+    public static void drawPolygonFaces(DrawableGizmoPrimitives primitives, Vec3[] vertices,
+                                        int mode, boolean doublesided, int argb)
+    {
+        if (mode < 4 || mode > 6)
+        {
+            throw new IllegalArgumentException("Unexpected polygon mode: " + mode);
+        }
+        int step = mode == 4 ? 3 : 1;
+        for (int i = 2; i < vertices.length; i += step)
+        {
+            int first = mode == 6 ? 0 : i - 2;
+            int second = i - 1;
+            // Triangle strips alternate vertex order to keep every face winding consistent.
+            if (mode == 5 && i % 2 != 0)
+            {
+                first = i - 1;
+                second = i - 2;
+            }
+            primitives.addTriangleFan(new Vec3[]{vertices[first], vertices[second], vertices[i]}, argb);
+            if (doublesided)
+            {
+                primitives.addTriangleFan(new Vec3[]{vertices[first], vertices[i], vertices[second]}, argb);
+            }
+        }
+    }
+
+    public static void drawPolygonWireframe(DrawableGizmoPrimitives primitives, Vec3[] vertices,
+                                            int mode, boolean inneredges, int argb, float width)
+    {
+        switch (mode)
+        {
+            case 4 ->
+            {
+                for (int i = 0; i < vertices.length; i += 3)
+                {
+                    primitives.addLine(vertices[i], vertices[i + 1], argb, width);
+                    primitives.addLine(vertices[i + 1], vertices[i + 2], argb, width);
+                    primitives.addLine(vertices[i + 2], vertices[i], argb, width);
+                }
+            }
+            case 5 ->
+            {
+                primitives.addLine(vertices[0], vertices[1], argb, width);
+                primitives.addLine(vertices[vertices.length - 2], vertices[vertices.length - 1], argb, width);
+                for (int i = 2; i < vertices.length; i++)
+                {
+                    primitives.addLine(vertices[i - 2], vertices[i], argb, width);
+                }
+                if (inneredges)
+                {
+                    for (int i = 1; i < vertices.length - 2; i++)
+                    {
+                        primitives.addLine(vertices[i], vertices[i + 1], argb, width);
+                    }
+                }
+            }
+            case 6 ->
+            {
+                for (int i = 0; i < vertices.length; i++)
+                {
+                    primitives.addLine(vertices[i], vertices[(i + 1) % vertices.length], argb, width);
+                }
+                if (inneredges)
+                {
+                    for (int i = 2; i < vertices.length - 1; i++)
+                    {
+                        primitives.addLine(vertices[0], vertices[i], argb, width);
+                    }
+                }
+            }
+            default -> throw new IllegalArgumentException("Unexpected polygon mode: " + mode);
+        }
+    }
+
     public static void drawCylinderWireframe(DrawableGizmoPrimitives primitives,
                                              float cx, float cy, float cz,
                                              float r, float h, Direction.Axis axis, int subd, boolean isFlat,
                                              int argb, float width)
     {
-        float step = (float) Math.PI / (subd / 2);
-        int num_steps180 = (int) (Math.PI / step) + 1;
-        int num_steps360 = (int) (2 * Math.PI / step);
+        // Preserve the even subdivision grid without truncating a rounded angular step.
+        int num_steps180 = Math.max(2, subd / 2);
+        int num_steps360 = 2 * num_steps180;
+        float step = (float) Math.PI / num_steps180;
         int hsteps = 1;
         float hstep = 1.0f;
         if (!isFlat)
@@ -1058,9 +938,9 @@ public class ShapesRenderer
             {
                 float hh = dh * hstep;
                 Vec3 from = null;
-                for (int i = 0; i <= num_steps360 + 1; i++)
+                for (int i = 0; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float y = hh;
                     float z = r * Mth.sin(theta);
@@ -1111,10 +991,10 @@ public class ShapesRenderer
                 Vec3 from = null;
                 for (int i = 0; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
-                    float z = r * Mth.cos(theta);
+                    float theta = i == num_steps360 ? 0.0f : step * i;
+                    float y = r * Mth.cos(theta);
                     float x = hh;
-                    float y = r * Mth.sin(theta);
+                    float z = r * Mth.sin(theta);
                     Vec3 to = new Vec3(x + cx, y + cy, z + cz);
                     if (from != null) {
                         primitives.addLine(from, to, argb, width);
@@ -1161,10 +1041,10 @@ public class ShapesRenderer
                 Vec3 from = null;
                 for (int i = 0; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
-                    float y = r * Mth.cos(theta);
+                    float theta = i == num_steps360 ? 0.0f : step * i;
+                    float x = r * Mth.cos(theta);
                     float z = hh;
-                    float x = r * Mth.sin(theta);
+                    float y = r * Mth.sin(theta);
                     Vec3 to = new Vec3(x + cx, y + cy, z + cz);
                     if (from != null) {
                         primitives.addLine(from, to, argb, width);
@@ -1208,9 +1088,9 @@ public class ShapesRenderer
                                          float r, float h, Direction.Axis axis, int subd, boolean isFlat,
                                          int argb)
     {
-        float step = (float) Math.PI / (subd / 2);
-        //final int num_steps180 = (int) (Math.PI / step) + 1;
-        int num_steps360 = (int) (2 * Math.PI / step) + 1;
+        int num_steps180 = Math.max(2, subd / 2);
+        int num_steps360 = 2 * num_steps180;
+        float step = (float) Math.PI / num_steps180;
 
         if (axis == Direction.Axis.Y)
         {
@@ -1218,7 +1098,7 @@ public class ShapesRenderer
                 final Vec3[] points = new Vec3[num_steps360 + 2];
                 points[0] = new Vec3(cx, cy, cz);
                 for (int i = 0; i <= num_steps360; i++) {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float z = r * Mth.sin(theta);
                     points[i + 1] = new Vec3(x + cx, cy, z + cz);
@@ -1233,7 +1113,7 @@ public class ShapesRenderer
                 points[0] = new Vec3(cx, cy + h, cz);
                 for (int i = 0; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float z = r * Mth.sin(theta);
                     points[i + 1] = new Vec3(x + cx, cy + h, z + cz);
@@ -1247,7 +1127,7 @@ public class ShapesRenderer
                 Vec3 previousTop = new Vec3(cx + xp, cy + h, cz + zp);
                 for (int i = 1; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float z = r * Mth.sin(theta);
 
@@ -1267,7 +1147,7 @@ public class ShapesRenderer
                 Vec3[] points = new Vec3[num_steps360 + 2];
                 points[0] = new Vec3(cx, cy, cz);
                 for (int i = 0; i <= num_steps360; i++) {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float y = r * Mth.cos(theta);
                     float z = r * Mth.sin(theta);
                     points[i + 1] = new Vec3(cx, cy + y, cz + z);
@@ -1282,10 +1162,10 @@ public class ShapesRenderer
                 points[0] = new Vec3(cx + h, cy, cz);
                 for (int i = 0; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float y = r * Mth.cos(theta);
                     float z = r * Mth.sin(theta);
-                    points[i + 1] = new Vec3(cx, cy + y, cz + z);
+                    points[i + 1] = new Vec3(cx + h, cy + y, cz + z);
                 }
                 primitives.addTriangleFan(points, argb);
 
@@ -1295,7 +1175,7 @@ public class ShapesRenderer
                 Vec3 previousTop = new Vec3(cx + h, cy + yp, cz + zp);
                 for (int i = 1; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float y = r * Mth.cos(theta);
                     float z = r * Mth.sin(theta);
 
@@ -1314,7 +1194,7 @@ public class ShapesRenderer
                 Vec3[] points = new Vec3[num_steps360 + 2];
                 points[0] = new Vec3(cx, cy, cz);
                 for (int i = 0; i <= num_steps360; i++) {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float y = r * Mth.sin(theta);
                     points[i + 1] = new Vec3(x + cx, cy + y, cz);
@@ -1327,7 +1207,7 @@ public class ShapesRenderer
                 points[0] = new Vec3(cx, cy, cz + h);
                 for (int i = 0; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float y = r * Mth.sin(theta);
                     points[i + 1] = new Vec3(x + cx, cy + y, cz + h);
@@ -1340,7 +1220,7 @@ public class ShapesRenderer
                 Vec3 previousTop = new Vec3(cx + xp, cy + yp, cz + h);
                 for (int i = 1; i <= num_steps360; i++)
                 {
-                    float theta = step * i;
+                    float theta = i == num_steps360 ? 0.0f : step * i;
                     float x = r * Mth.cos(theta);
                     float y = r * Mth.sin(theta);
 

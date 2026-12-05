@@ -15,7 +15,6 @@ public class Arithmetic
 
     public static void apply(Expression expression)
     {
-        expression.addTypedContextFunction("not", 1, Context.Type.BOOLEAN, (c, t, lv) -> BooleanValue.of(lv.get(0).getBoolean()));
         expression.addUnaryFunction("fact", v ->
         {
             long number = NumericValue.asNumber(v).getLong();
@@ -117,7 +116,7 @@ public class Arithmetic
                     max = parameter;
                 }
             }
-            return max;
+            return max == null ? Value.NULL : max;
         });
 
         expression.addFunction("min", lv ->
@@ -138,7 +137,7 @@ public class Arithmetic
                     min = parameter;
                 }
             }
-            return min;
+            return min == null ? Value.NULL : min;
         });
 
         expression.addUnaryFunction("relu", v -> v.compareTo(Value.ZERO) < 0 ? Value.ZERO : v);

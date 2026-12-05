@@ -57,6 +57,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -134,8 +135,16 @@ public class ValueConversions
 
     public static Value of(ParticleOptions particle, RegistryAccess regs)
     {
-        String repr = ParticleTypes.CODEC.encodeStart(regs.createSerializationContext(NbtOps.INSTANCE), particle).toString();
-        return StringValue.of(repr.startsWith("minecraft:") ? repr.substring(10) : repr);
+        var encoded = ParticleTypes.CODEC.encodeStart(regs.createSerializationContext(NbtOps.INSTANCE), particle)
+                .getOrThrow(error -> new InternalExpressionException("Failed to serialize particle: " + error));
+        if (!(encoded instanceof CompoundTag options))
+        {
+            throw new InternalExpressionException("Particle serialization did not produce a compound tag");
+        }
+        String type = options.getString("type")
+                .orElseThrow(() -> new InternalExpressionException("Particle serialization did not include a type"));
+        options.remove("type");
+        return StringValue.of(simplify(Identifier.parse(type)) + (options.isEmpty() ? "" : options.toString()));
     }
 
     public static Value ofRGB(int value)
@@ -364,7 +373,7 @@ public class ValueConversions
 
     public static Value of(StructureStart structure, RegistryAccess regs)
     {
-        if (structure == null || structure == StructureStart.INVALID_START)
+        if (structure == null)
         {
             return Value.NULL;
         }
@@ -424,7 +433,12 @@ public class ValueConversions
                 ));
     }
 
-    record SlotParam(/* Nullable */ String type, int id)
+    public static Value of(Optional<Identifier> apply) {
+
+        return apply.map(ValueConversions::of).orElse(Value.NULL);
+    }
+
+    private record SlotParam(/* Nullable */ String type, int id)
     {
         public ListValue build()
         {

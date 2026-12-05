@@ -12,6 +12,7 @@ import carpet.script.utils.EntityTools;
 import carpet.script.utils.InputValidator;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.selector.EntitySelector;
@@ -280,14 +281,14 @@ public class EntityValue extends Value
         public final Predicate<? super Entity> filteringPredicate;
         public final List<EntityType<? extends Entity>> types;
 
-        EntityClassDescriptor(EntityTypeTest<Entity, ?> type, Predicate<? super Entity> predicate, List<EntityType<?>> types)
+        private EntityClassDescriptor(EntityTypeTest<Entity, ?> type, Predicate<? super Entity> predicate, List<EntityType<?>> types)
         {
             this.directType = type;
             this.filteringPredicate = predicate;
             this.types = types;
         }
 
-        EntityClassDescriptor(EntityTypeTest<Entity, ?> type, Predicate<? super Entity> predicate, Stream<EntityType<?>> types)
+        private EntityClassDescriptor(EntityTypeTest<Entity, ?> type, Predicate<? super Entity> predicate, Stream<EntityType<?>> types)
         {
             this(type, predicate, types.toList());
         }
@@ -608,19 +609,19 @@ public class EntityValue extends Value
         put("permission_level", (e, a) -> {
             if (e instanceof ServerPlayer spe)
             {
-                if (Commands.LEVEL_OWNERS.check(spe.permissions()))
+                if (CommandPermissionLevels.LEVEL_OWNERS.check(spe.permissions()))
                 {
                     return new NumericValue(4);
                 }
-                if (Commands.LEVEL_ADMINS.check(spe.permissions()))
+                if (CommandPermissionLevels.LEVEL_ADMINS.check(spe.permissions()))
                 {
                     return new NumericValue(3);
                 }
-                if (Commands.LEVEL_GAMEMASTERS.check(spe.permissions()))
+                if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(spe.permissions()))
                 {
                     return new NumericValue(2);
                 }
-                if (Commands.LEVEL_MODERATORS.check(spe.permissions()))
+                if (CommandPermissionLevels.LEVEL_MODERATORS.check(spe.permissions()))
                 {
                     return new NumericValue(1);
                 }
@@ -1105,7 +1106,7 @@ public class EntityValue extends Value
             }
         });
 
-        put("pitch", (e, v) -> updatePosition(e, e.getX(), e.getY(), e.getZ(), e.getYRot(), Mth.clamp((float) NumericValue.asNumber(v).getDouble(), -90, 90)));
+        put("pitch", (e, v) -> updatePosition(e, e.getX(), e.getY(), e.getZ(), e.getYRot(), Math.clamp((float) NumericValue.asNumber(v).getDouble(), -90, 90)));
 
         put("look", (e, v) -> {
             if (!(v instanceof ListValue lv))
