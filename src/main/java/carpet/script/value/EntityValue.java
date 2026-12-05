@@ -845,6 +845,76 @@ public class EntityValue extends Value
             };
         });
 
+        put("aim_target", (e, a) -> {
+            if (a == null)
+            {
+                throw new InternalExpressionException("'aim_target' requires a positioned block or an entity");
+            }
+            List<Value> args = a instanceof ListValue list ? list.getItems() : List.of(a);
+            if (args.isEmpty() || args.size() > 3)
+            {
+                throw new InternalExpressionException("'aim_target' expects a target, optional reach and optional preferred point");
+            }
+            double reach = args.size() > 1 ? NumericValue.asNumber(args.get(1)).getDouble() : 4.5;
+            if (!Double.isFinite(reach) || reach <= 0)
+            {
+                throw new InternalExpressionException("'aim_target' reach must be positive and finite");
+            }
+            Vec3 preferred = null;
+            if (args.size() == 3 && !args.get(2).isNull())
+            {
+                if (!(args.get(2) instanceof ListValue point) || point.getItems().size() != 3)
+                {
+                    throw new InternalExpressionException("'aim_target' preferred point must be a coordinate triple");
+                }
+                List<Value> coordinates = point.getItems();
+                double x = NumericValue.asNumber(coordinates.get(0)).getDouble();
+                double y = NumericValue.asNumber(coordinates.get(1)).getDouble();
+                double z = NumericValue.asNumber(coordinates.get(2)).getDouble();
+                if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
+                {
+                    throw new InternalExpressionException("'aim_target' preferred point must be finite");
+                }
+                preferred = new Vec3(x, y, z);
+            }
+            Tracer.AimTarget aim;
+            if (args.getFirst() instanceof BlockValue block)
+            {
+                if (block.getPos() == null || block.getWorld() == null)
+                {
+                    throw new InternalExpressionException("'aim_target' requires a positioned block");
+                }
+                if (block.getWorld() != e.level())
+                {
+                    return Value.NULL;
+                }
+                aim = Tracer.aimTarget(e, block.getPos(), reach, preferred);
+            }
+            else if (args.getFirst() instanceof EntityValue target)
+            {
+                aim = Tracer.aimTarget(e, target.getEntity(), reach, preferred);
+            }
+            else
+            {
+                throw new InternalExpressionException("'aim_target' requires a positioned block or an entity");
+            }
+            if (aim == null)
+            {
+                return Value.NULL;
+            }
+            Value hit = switch (aim.hit()) {
+                case BlockHitResult blockHit -> new BlockValue((ServerLevel) e.level(), blockHit.getBlockPos());
+                case EntityHitResult entityHit -> new EntityValue(entityHit.getEntity());
+                default -> Value.NULL;
+            };
+            return MapValue.wrap(Map.of(
+                    StringValue.of("point"), ValueConversions.of(aim.point()),
+                    StringValue.of("hit"), hit,
+                    StringValue.of("visible"), BooleanValue.of(aim.visible()),
+                    StringValue.of("blockers"), ListValue.wrap(aim.blockers().stream()
+                            .map(blockHit -> new BlockValue((ServerLevel) e.level(), blockHit.getBlockPos())))));
+        });
+
         put("attribute", (e, a) -> {
             if (!(e instanceof LivingEntity el))
             {

@@ -243,6 +243,17 @@ Other value types will only be converted to tags (including NBT tags) if `force`
 extra treatment when loading them back from NBT, but using `force` true will always produce output / never 
 produce an exception.
 
+Without `force`, a single unsupported value anywhere in the structure, even deep inside nested maps and lists,
+makes the whole call fail with `cannot reliably encode to a tag the value of '...'`. Common cases:
+ - `null` cannot be encoded. To leave an optional entry out, remove its key (`delete(map, 'key')`) instead of
+   setting it to `null`. With `force`, `null` is stored as the string `'null'` and is read back as that string.
+ - Map keys must be strings. With `force`, other keys are stored by their string form.
+ - Lists may not mix strings, lists or maps with other types. Lists of numbers only are unified to one numeric
+   type. With `force`, the items of a mixed list are all stored as strings.
+
+Booleans are encoded as byte tags even without `force`, but `parse_nbt()` reads them back as the numbers
+`1` and `0`.
+
 ### `print(expr)`, `print(player/player_list, expr)`
 
 Displays the result of the expression to the chat. Overrides default `scarpet` behaviour of sending everything to stderr.
@@ -470,6 +481,10 @@ immediately and with every call to a specific file defined by the `file`, either
 shared space if `shared` is true. Without `file` parameter, it may take up to 10
  seconds for the output file 
 to sync preventing flickering in case this tag changes frequently. It will be synced when server closes.
+
+Pass a tag made with `encode_nbt()`. Encoding errors, such as a `null` left inside the data, are raised by
+`encode_nbt()` before anything is stored. Other values are converted by parsing their string form as an NBT tag,
+which may not give the intended data.
 
 Returns `true` if the file was saved successfully, `false` otherwise.
 

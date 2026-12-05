@@ -573,6 +573,86 @@ Regardless of the options selected, the result could be:
  - block value if block is in reach, or
  - a coordinate triple if `'exact'` option was used and hit was successful.
 
+### `query(e, 'aim_target', target, reach?, preferred_point?)`
+
+Finds an aim point on a positioned block's actual outline or an entity's pick box,
+without moving the source or performing an action. Reach defaults to 4.5 blocks
+and must be positive and finite. `preferred_point`, when supplied, is a finite
+coordinate triple that is retained while its ray still reaches the target.
+
+Returns a map containing `point` (a coordinate triple), `hit` (the first block or
+entity on that ray), `visible` (whether that hit is the requested target), and
+`blockers` (distinct obstructing blocks found while trying surface points).
+A valid current cursor hit is preferred over turning toward another point.
+Otherwise, the query samples exposed outline surfaces, not just the target center.
+Sampled points lie inside a face, at least 0.1 block (or a quarter of the face, if
+smaller) from its edges, so the returned point stays on the target when the aim
+direction is rounded slightly or the ray runs along an edge shared with a
+neighbouring block.
+
+If no surface is visible, `visible` is false and `blockers` can be used to plan
+safe clearing. Entities can also block a block target.
+It returns `null` for an invalid
+target.
+
+The examples below use `p = player()`, placed on a floor at y=64 in open air with `/tp @p 0.5 64 0.5 0 0`
+(facing south, looking level, eyes at about `[0.5, 65.62, 0.5]`). Printed coordinates are rounded to 3 decimals.
+
+Aiming at an entity. A cow (0.9 x 1.4 hitbox) stands 3 blocks south, summoned with
+`/summon cow 0.5 64 3.5 {NoAI:1b}`. Its back is at y=65.4, so the level view passes just above it:
+
+<pre>
+cow = entity_area('cow', pos(p), 5, 5, 5):0;
+aim = query(p, 'aim_target', cow, 3);
+aim:'visible'  => true
+aim:'hit'  => Cow
+aim:'point'  => [0.5, 65.399, 3.5]
+aim:'blockers'  => []
+</pre>
+
+The target is the cow entity and the reach is `3`, the survival attack reach. The cursor misses the cow, so surface
+points on its top and north faces are tried, closest to the current view direction first. The far end of its back
+would need the smallest turn, but lies beyond 3 blocks, so the middle of its back is returned. `visible` is `true`
+and `hit` is the cow itself, so nothing is in the way. With this one can now turn toward `point`
+and confirm with `trace`:
+
+<pre>
+modify(p, 'look', aim:'point' - (pos(p) + [0, p ~ 'eye_height', 0]));
+query(p, 'trace', 3, 'entities')  => Cow
+</pre>
+
+Obstructed block. A stone block is at `[0, 65, 3]` and a dirt block at `[0, 65, 2]`, directly between it and the
+player:
+
+<pre>
+aim = query(p, 'aim_target', block(0, 65, 3));
+aim:'visible'  => false
+aim:'hit'  => dirt
+aim:'point'  => [0.5, 65.62, 3.001]
+map(aim:'blockers', pos(_))  => [[0, 65, 2]]
+</pre>
+
+The target is a positioned block and the reach defaults to 4.5. Only the stone's north face is exposed toward the
+player, and every sampled point on it is hidden behind the dirt, so `visible` is `false`. `point` is the best
+candidate on the stone (straight ahead), and `hit` is the dirt that the ray to it hits first. `blockers` lists the
+dirt as the block to clear; once it is broken, the same call returns `visible` as `true`.
+
+Preferred point. With the dirt removed, the player turns north (`/tp @p 0.5 64 0.5 180 0`), so the cursor is away
+from the stone, and asks to keep aiming near the lower east corner of the stone's north face:
+
+<pre>
+aim = query(p, 'aim_target', block(0, 65, 3), 4.5, [0.85, 65.15, 3.001]);
+aim:'visible'  => true
+aim:'hit'  => stone
+aim:'point'  => [0.85, 65.15, 3.001]
+</pre>
+
+The reach is given explicitly, since the preferred point comes after it. The ray to the preferred
+point reaches the stone, so it is returned unchanged rather than a newly sampled point. Passing the previous
+`aim:'point'` back each tick keeps the aim steady while the source moves. If that ray no longer reaches the target,
+for example after the dirt is placed back, the preferred point is ignored and surfaces are sampled as in the
+previous example. A cursor that is already on the target takes priority over the preferred point.
+
 ### `query(e, 'attribute')` `query(e, 'attribute', name)`
 
 returns the value of an attribute of the living entity. If the name is not provided, 
