@@ -102,6 +102,7 @@ public class CarpetScriptServer extends ScriptServer
     static
     {
         registerBuiltInApp(Module.carpetNative("camera", false));
+        //registerBuiltInApp(Module.carpetNative("autoplay", false));
         registerBuiltInApp(Module.carpetNative("overlay", false));
         registerBuiltInApp(Module.carpetNative("event_test", false));
         registerBuiltInApp(Module.carpetNative("stats_test", false));
