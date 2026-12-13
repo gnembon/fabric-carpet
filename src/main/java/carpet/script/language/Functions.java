@@ -42,7 +42,7 @@ public class Functions
 
 
         // needs to be lazy because of custom context of execution of arguments as a signature
-        expression.addCustomFunction("call", new Fluff.AbstractLazyFunction(-1, "call")
+        expression.addCustomFunction("call", new Fluff.AbstractLazyFunction(-1, "call", false, false) //true for sinature, but lets leave it for later
         {
             @Override
             public LazyValue lazyEval(Context c, Context.Type t, Expression expr, Token tok, List<LazyValue> lv)
@@ -54,7 +54,7 @@ public class Functions
                 //lv.remove(lv.size()-1); // aint gonna cut it // maybe it will because of the eager eval changes
                 if (t != Context.SIGNATURE) // just call the function
                 {
-                    List<Value> args = Fluff.AbstractFunction.unpackLazy(lv, c, Context.NONE);
+                    List<Value> args = Fluff.AbstractLazyFunction.unpackLazy(lv, c, Context.NONE);
                     FunctionArgument functionArgument = FunctionArgument.findIn(c, expression.module, args, 0, false, true);
                     FunctionValue fun = functionArgument.function;
                     return fun.callInContext(c, t, functionArgument.args);
@@ -93,18 +93,6 @@ public class Functions
                 }
                 Value retval = new FunctionSignatureValue(name, args, varArgs, globals);
                 return (cc, tt) -> retval;
-            }
-
-            @Override
-            public boolean pure()
-            {
-                return false; //true for sinature, but lets leave it for later
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
             }
 
             @Override

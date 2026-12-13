@@ -1,6 +1,5 @@
 package carpet.script;
 
-import carpet.script.exception.ExpressionException;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.value.FunctionUnpackedArgumentsValue;
 import carpet.script.value.ListValue;
@@ -49,8 +48,8 @@ public abstract class Fluff
         boolean pure();
 
         /**
-         * @return true if function has constant output if arguments are constant and can be evaluated
-         * statically (without context)
+         * @return true if the requested context type is passed through to the arguments
+         * when evaluated statically (see {@link #staticType(Context.Type)})
          */
         boolean transitive();
 
@@ -82,11 +81,6 @@ public abstract class Fluff
         // lazy function has a chance to change execution based on context
     }
 
-    public interface IFunction extends ILazyFunction
-    {
-        Value eval(List<Value> parameters);
-    }
-
     public interface ILazyOperator extends EvalNode
     {
         int getPrecedence();
@@ -96,23 +90,41 @@ public abstract class Fluff
         LazyValue lazyEval(Context c, Context.Type type, Expression e, Token t, LazyValue v1, LazyValue v2);
     }
 
-    public interface IOperator extends ILazyOperator
-    {
-        Value eval(Value v1, Value v2);
-    }
-
     public abstract static class AbstractLazyFunction implements ILazyFunction
     {
-        protected String name;
-        public int numParams;
+        protected final String name;
+        public final int numParams;
+        private final boolean pure;
+        private final boolean transitive;
 
+        /**
+         * Creates an impure, non-transitive function. Override {@link #pure()} / {@link #transitive()}
+         * or use {@link #AbstractLazyFunction(int, String, boolean, boolean)} to change that.
+         */
         public AbstractLazyFunction(int numParams, String name)
         {
-            super();
-            this.numParams = numParams;
-            this.name = name;
+            this(numParams, name, false, false);
         }
 
+        public AbstractLazyFunction(int numParams, String name, boolean pure, boolean transitive)
+        {
+            this.numParams = numParams;
+            this.name = name;
+            this.pure = pure;
+            this.transitive = transitive;
+        }
+
+        @Override
+        public boolean pure()
+        {
+            return pure;
+        }
+
+        @Override
+        public boolean transitive()
+        {
+            return transitive;
+        }
 
         public String getName()
         {
@@ -167,59 +179,33 @@ public abstract class Fluff
         }
     }
 
-    public abstract static class AbstractFunction extends AbstractLazyFunction implements IFunction
+    public abstract static class AbstractFunction extends AbstractLazyFunction
     {
         public AbstractFunction(int numParams, String name)
         {
-            super(numParams, name);
+            this(numParams, name, true);
         }
 
-        @Override
-        public boolean pure()
+        public AbstractFunction(int numParams, String name, boolean pure)
         {
-            return true;
+            super(numParams, name, pure, false);
         }
 
-        @Override
-        public boolean transitive()
-        {
-            return false;
-        }
+        public abstract Value eval(List<Value> parameters);
 
         @Override
         public LazyValue lazyEval(Context cc, Context.Type type, Expression e, Token t, List<LazyValue> lazyParams)
         {
-
-            return new LazyValue()
-            { // eager evaluation always ignores the required type and evals params by none default
-                private List<Value> params;
-
-                @Override
-                public Value evalValue(Context c, Context.Type type)
+            // eager evaluation always ignores the required type and evals params by none default
+            return (c, ignoredType) -> {
+                ILazyFunction.checkInterrupts();
+                try
                 {
-                    ILazyFunction.checkInterrupts();
-                    try
-                    {
-                        return AbstractFunction.this.eval(getParams(c));
-                    }
-                    catch (RuntimeException exc)
-                    {
-                        throw Expression.handleCodeException(cc, exc, e, t);
-                    }
+                    return eval(unpackArgs(lazyParams, c, Context.Type.NONE));
                 }
-
-                private List<Value> getParams(Context c)
+                catch (RuntimeException exc)
                 {
-                    if (params == null)
-                    {
-                        // very likely needs to be dynamic, so not static like here, or remember if it was.
-                        params = unpackArgs(lazyParams, c, Context.Type.NONE);
-                    }
-                    else
-                    {
-                        CarpetScriptServer.LOG.error("How did we get here 1");
-                    }
-                    return params;
+                    throw Expression.handleCodeException(cc, exc, e, t);
                 }
             };
         }
@@ -227,15 +213,26 @@ public abstract class Fluff
 
     public abstract static class AbstractLazyOperator implements ILazyOperator
     {
-        private int precedence;
+        private final int precedence;
+        private final boolean leftAssoc;
+        private final boolean pure;
+        private final boolean transitive;
 
-        private boolean leftAssoc;
-
+        /**
+         * Creates an impure, non-transitive operator. Override {@link #pure()} / {@link #transitive()}
+         * or use {@link #AbstractLazyOperator(int, boolean, boolean, boolean)} to change that.
+         */
         public AbstractLazyOperator(int precedence, boolean leftAssoc)
         {
-            super();
+            this(precedence, leftAssoc, false, false);
+        }
+
+        public AbstractLazyOperator(int precedence, boolean leftAssoc, boolean pure, boolean transitive)
+        {
             this.precedence = precedence;
             this.leftAssoc = leftAssoc;
+            this.pure = pure;
+            this.transitive = transitive;
         }
 
         @Override
@@ -250,27 +247,27 @@ public abstract class Fluff
             return leftAssoc;
         }
 
-    }
-
-    public abstract static class AbstractOperator extends AbstractLazyOperator implements IOperator
-    {
-
-        public AbstractOperator(int precedence, boolean leftAssoc)
-        {
-            super(precedence, leftAssoc);
-        }
-
         @Override
         public boolean pure()
         {
-            return true;
+            return pure;
         }
 
         @Override
         public boolean transitive()
         {
-            return false;
+            return transitive;
         }
+    }
+
+    public abstract static class AbstractOperator extends AbstractLazyOperator
+    {
+        public AbstractOperator(int precedence, boolean leftAssoc)
+        {
+            super(precedence, leftAssoc, true, false);
+        }
+
+        public abstract Value eval(Value v1, Value v2);
 
         @Override
         public LazyValue lazyEval(Context cc, Context.Type type, Expression e, Token t, LazyValue v1, LazyValue v2)
@@ -278,7 +275,7 @@ public abstract class Fluff
             return (c, typeIgnored) -> {
                 try
                 {
-                    return AbstractOperator.this.eval(v1.evalValue(c, Context.Type.NONE), v2.evalValue(c, Context.Type.NONE));
+                    return eval(v1.evalValue(c, Context.Type.NONE), v2.evalValue(c, Context.Type.NONE));
                 }
                 catch (RuntimeException exc)
                 {
@@ -286,52 +283,5 @@ public abstract class Fluff
                 }
             };
         }
-    }
-
-    public abstract static class AbstractUnaryOperator extends AbstractOperator
-    {
-        public AbstractUnaryOperator(int precedence, boolean leftAssoc)
-        {
-            super(precedence, leftAssoc);
-        }
-
-        @Override
-        public boolean pure()
-        {
-            return true;
-        }
-
-        @Override
-        public boolean transitive()
-        {
-            return false;
-        }
-
-        @Override
-        public LazyValue lazyEval(Context cc, Context.Type type, Expression e, Token t, LazyValue v1, LazyValue v2)
-        {
-            if (v2 != null)
-            {
-                throw new ExpressionException(cc, e, t, "Did not expect a second parameter for unary operator");
-            }
-            return (c, ignoredType) -> {
-                try
-                {
-                    return AbstractUnaryOperator.this.evalUnary(v1.evalValue(c, Context.Type.NONE));
-                }
-                catch (RuntimeException exc)
-                {
-                    throw Expression.handleCodeException(cc, exc, e, t);
-                }
-            };
-        }
-
-        @Override
-        public Value eval(Value v1, Value v2)
-        {
-            throw new IllegalStateException("Shouldn't end up here");
-        }
-
-        public abstract Value evalUnary(Value v1);
     }
 }

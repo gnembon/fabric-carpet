@@ -4,7 +4,6 @@ import carpet.script.Fluff.AbstractFunction;
 import carpet.script.Fluff.AbstractLazyFunction;
 import carpet.script.Fluff.AbstractLazyOperator;
 import carpet.script.Fluff.AbstractOperator;
-import carpet.script.Fluff.AbstractUnaryOperator;
 import carpet.script.Fluff.ILazyFunction;
 import carpet.script.Fluff.ILazyOperator;
 import carpet.script.Fluff.QuadFunction;
@@ -205,20 +204,8 @@ public class Expression
     public void addLazyUnaryOperator(String surface, String function, int precedence, boolean leftAssoc, boolean pure, Function<Context.Type, Context.Type> staticTyper,
                                      TriFunction<Context, Context.Type, LazyValue, LazyValue> lazyfun)
     {
-        operators.put(surface + "u", new AbstractLazyOperator(precedence, leftAssoc)
+        operators.put(surface + "u", new AbstractLazyOperator(precedence, leftAssoc, pure, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {
@@ -239,20 +226,8 @@ public class Expression
             }
         });
 
-        functions.put(function, new AbstractLazyFunction(1, function)
+        functions.put(function, new AbstractLazyFunction(1, function, pure, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {
@@ -279,20 +254,8 @@ public class Expression
     public void addLazyBinaryOperatorWithDelegation(String surface, String function, int precedence, boolean leftAssoc, boolean pure,
                                                     SexFunction<Context, Context.Type, Expression, Token, LazyValue, LazyValue, LazyValue> lazyfun)
     {
-        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc)
+        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc, pure, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type type, Expression e, Token t, LazyValue v1, LazyValue v2)
             {
@@ -307,20 +270,8 @@ public class Expression
             }
         });
 
-        functions.put(function, new AbstractLazyFunction(2, function)
+        functions.put(function, new AbstractLazyFunction(2, function, pure, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type type, Expression e, Token t, List<LazyValue> v)
             {
@@ -346,20 +297,8 @@ public class Expression
     public void addLazyFunctionWithDelegation(String name, int numpar, boolean pure, boolean transitive,
                                               QuinnFunction<Context, Context.Type, Expression, Token, List<LazyValue>, LazyValue> lazyfun)
     {
-        functions.put(name, new AbstractLazyFunction(numpar, name)
+        functions.put(name, new AbstractLazyFunction(numpar, name, pure, transitive)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return transitive;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type type, Expression e, Token t, List<LazyValue> lv)
             {
@@ -379,20 +318,8 @@ public class Expression
     public void addFunctionWithDelegation(String name, int numpar, boolean pure, boolean transitive,
                                           QuinnFunction<Context, Context.Type, Expression, Token, List<Value>, Value> fun)
     {
-        functions.put(name, new AbstractLazyFunction(numpar, name)
+        functions.put(name, new AbstractLazyFunction(numpar, name, pure, transitive)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return transitive;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type type, Expression e, Token t, List<LazyValue> lv)
             {
@@ -412,21 +339,8 @@ public class Expression
     public void addLazyBinaryOperator(String surface, String function, int precedence, boolean leftAssoc, boolean pure, Function<Context.Type, Context.Type> typer,
                                       QuadFunction<Context, Context.Type, LazyValue, LazyValue, LazyValue> lazyfun, TriFunction<Context, Context.Type, List<LazyValue>, LazyValue> multiFun)
     {
-        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc)
+        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc, pure, false)
         {
-
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {
@@ -448,20 +362,8 @@ public class Expression
             }
         });
 
-        functions.put(function, new AbstractLazyFunction(-1, function)
+        functions.put(function, new AbstractLazyFunction(-1, function, true, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return true;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {
@@ -489,21 +391,8 @@ public class Expression
     public void addLazyBinaryOperator(String surface, String function, int precedence, boolean leftAssoc, boolean pure, Function<Context.Type, Context.Type> typer,
                                       QuadFunction<Context, Context.Type, LazyValue, LazyValue, LazyValue> lazyfun)
     {
-        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc)
+        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc, pure, false)
         {
-
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {
@@ -525,20 +414,8 @@ public class Expression
             }
         });
 
-        functions.put(function, new AbstractLazyFunction(2, function)
+        functions.put(function, new AbstractLazyFunction(2, function, pure, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {
@@ -565,20 +442,8 @@ public class Expression
     public void addBinaryContextOperator(String surface, String function, int precedence, boolean leftAssoc, boolean pure, boolean transitive,
                                          QuadFunction<Context, Context.Type, Value, Value, Value> fun)
     {
-        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc)
+        operators.put(surface, new AbstractLazyOperator(precedence, leftAssoc, pure, transitive)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return transitive;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type t, Expression e, Token token, LazyValue v1, LazyValue v2)
             {
@@ -594,20 +459,8 @@ public class Expression
             }
         });
 
-        functions.put(function, new AbstractLazyFunction(2, function)
+        functions.put(function, new AbstractLazyFunction(2, function, pure, transitive)
         {
-            @Override
-            public boolean pure()
-            {
-                return pure;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return transitive;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type t, Expression e, Token token, List<LazyValue> v)
             {
@@ -655,12 +508,25 @@ public class Expression
 
     public void addUnaryOperator(String surface, String function, boolean leftAssoc, Function<Value, Value> fun)
     {
-        operators.put(surface + "u", new AbstractUnaryOperator(Operators.precedence.get("unary+-!..."), leftAssoc)
+        operators.put(surface + "u", new AbstractLazyOperator(Operators.precedence.get("unary+-!..."), leftAssoc, true, false)
         {
             @Override
-            public Value evalUnary(Value v1)
+            public LazyValue lazyEval(Context cc, Context.Type type, Expression e, Token t, LazyValue v1, LazyValue v2)
             {
-                return fun.apply(v1);
+                if (v2 != null)
+                {
+                    throw new ExpressionException(cc, e, t, "Did not expect a second parameter for unary operator");
+                }
+                return (c, ignoredType) -> {
+                    try
+                    {
+                        return fun.apply(v1.evalValue(c, Context.Type.NONE));
+                    }
+                    catch (RuntimeException exc)
+                    {
+                        throw handleCodeException(cc, exc, e, t);
+                    }
+                };
             }
         });
         functions.put(function, new AbstractFunction(1, function)
@@ -731,14 +597,8 @@ public class Expression
 
     public void addImpureUnaryFunction(String name, Function<Value, Value> fun)
     {
-        functions.put(name, new AbstractFunction(1, name)
+        functions.put(name, new AbstractFunction(1, name, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return false;
-            }
-
             @Override
             public Value eval(List<Value> parameters)
             {
@@ -773,14 +633,8 @@ public class Expression
 
     public void addImpureFunction(String name, Function<List<Value>, Value> fun)
     {
-        functions.put(name, new AbstractFunction(-1, name)
+        functions.put(name, new AbstractFunction(-1, name, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return false;
-            }
-
             @Override
             public Value eval(List<Value> parameters)
             {
@@ -814,20 +668,8 @@ public class Expression
 
     public void addLazyFunction(String name, int numParams, TriFunction<Context, Context.Type, List<LazyValue>, LazyValue> fun)
     {
-        functions.put(name, new AbstractLazyFunction(numParams, name)
+        functions.put(name, new AbstractLazyFunction(numParams, name, false, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return false;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type i, Expression e, Token t, List<LazyValue> lazyParams)
             {
@@ -852,20 +694,8 @@ public class Expression
 
     public void addLazyFunction(String name, TriFunction<Context, Context.Type, List<LazyValue>, LazyValue> fun)
     {
-        functions.put(name, new AbstractLazyFunction(-1, name)
+        functions.put(name, new AbstractLazyFunction(-1, name, false, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return false;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type i, Expression e, Token t, List<LazyValue> lazyParams)
             {
@@ -884,20 +714,8 @@ public class Expression
 
     public void addContextFunction(String name, int num_params, TriFunction<Context, Context.Type, List<Value>, Value> fun)
     {
-        functions.put(name, new AbstractLazyFunction(num_params, name)
+        functions.put(name, new AbstractLazyFunction(num_params, name, false, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return false;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public LazyValue lazyEval(Context c, Context.Type i, Expression e, Token t, List<LazyValue> lazyParams)
             {
@@ -917,20 +735,8 @@ public class Expression
 
     public void addTypedContextFunction(String name, int num_params, Context.Type reqType, TriFunction<Context, Context.Type, List<Value>, Value> fun)
     {
-        functions.put(name, new AbstractLazyFunction(num_params, name)
+        functions.put(name, new AbstractLazyFunction(num_params, name, true, false)
         {
-            @Override
-            public boolean pure()
-            {
-                return true;
-            }
-
-            @Override
-            public boolean transitive()
-            {
-                return false;
-            }
-
             @Override
             public Context.Type staticType(Context.Type outerType)
             {

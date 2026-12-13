@@ -40,7 +40,7 @@ public class BlockIterators
             {
                 throw new InternalExpressionException("'scan' needs many more arguments");
             }
-            List<Value> lv = Fluff.AbstractFunction.unpackLazy(llv.subList(0, llv.size() - 1), c, Context.NONE);
+            List<Value> lv = Fluff.AbstractLazyFunction.unpackLazy(llv.subList(0, llv.size() - 1), c, Context.NONE);
             CarpetContext cc = (CarpetContext) c;
             BlockArgument centerLocator = BlockArgument.findIn(cc, lv, 0);
             Vector3Argument rangeLocator = Vector3Argument.findIn(lv, centerLocator.offset);
@@ -158,7 +158,7 @@ public class BlockIterators
             {
                 throw new InternalExpressionException("'volume' needs many more arguments");
             }
-            List<Value> lv = Fluff.AbstractFunction.unpackLazy(llv.subList(0, llv.size() - 1), c, Context.NONE);
+            List<Value> lv = Fluff.AbstractLazyFunction.unpackLazy(llv.subList(0, llv.size() - 1), c, Context.NONE);
 
             BlockArgument pos1Locator = BlockArgument.findIn(cc, lv, 0);
             BlockArgument pos2Locator = BlockArgument.findIn(cc, lv, pos1Locator.offset);
