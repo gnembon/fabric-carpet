@@ -22,6 +22,7 @@ import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -510,10 +511,17 @@ public class CarpetSettings
             	};
             if (source != null && !permissionLevel.check(source.permissions()))
                 return null;
-            CarpetSettings.runPermissionLevel = LevelBasedPermissionSet.GAMEMASTER;
+            PermissionLevel permission = switch (newValue) {
+                case "0", "false" -> PermissionLevel.ALL;
+                case "1" -> PermissionLevel.MODERATORS;
+                case "2", "true", "ops" -> PermissionLevel.GAMEMASTERS;
+                case "3" -> PermissionLevel.ADMINS;
+                case "4" -> PermissionLevel.OWNERS;
+                default -> throw new IllegalArgumentException();
+            };
+            CarpetSettings.runPermissionLevel = LevelBasedPermissionSet.forLevel(permission);
             if (source != null) {
                 CommandHelper.notifyPlayersCommandsChanged(source.getServer());
-                CarpetSettings.runPermissionLevel =source.permissions();
             }
             return newValue;
         }
