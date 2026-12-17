@@ -22,6 +22,7 @@ import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -500,20 +501,18 @@ public class CarpetSettings
 
     private static class ModulePermissionLevel extends Validator<String> {
         @Override public String validate(CommandSourceStack source, CarpetRule<String> currentRule, String newValue, String string) {
-            PermissionCheck permissionLevel = switch (newValue) {
-                    case "0", "false" -> CommandPermissionLevels.LEVEL_ALL;
-                    case "1" -> CommandPermissionLevels.LEVEL_MODERATORS;
-                    case "2", "true", "ops" -> CommandPermissionLevels.LEVEL_GAMEMASTERS;
-                    case "3" -> CommandPermissionLevels.LEVEL_ADMINS;
-                    case "4" -> CommandPermissionLevels.LEVEL_OWNERS;
-                    default -> throw new IllegalArgumentException(); // already checked by previous validator
-            	};
-            if (source != null && !permissionLevel.check(source.permissions()))
+            if (source != null && !CommandHelper.canUseCommand(source, newValue))
                 return null;
-            CarpetSettings.runPermissionLevel = LevelBasedPermissionSet.GAMEMASTER;
+            CarpetSettings.runPermissionLevel = LevelBasedPermissionSet.forLevel(switch (newValue) {
+                case "0", "false" -> PermissionLevel.ALL;
+                case "1" -> PermissionLevel.MODERATORS;
+                case "2", "true", "ops" -> PermissionLevel.GAMEMASTERS;
+                case "3" -> PermissionLevel.ADMINS;
+                case "4" -> PermissionLevel.OWNERS;
+                default -> throw new IllegalArgumentException(); // already checked by previous validator
+            });
             if (source != null) {
                 CommandHelper.notifyPlayersCommandsChanged(source.getServer());
-                CarpetSettings.runPermissionLevel =source.permissions();
             }
             return newValue;
         }
