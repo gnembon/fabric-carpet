@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ClientDebugInfo;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.OldUsersConverter;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -136,30 +137,42 @@ public class EntityPlayerMPFake extends ServerPlayer
         }
     }
 
-    public static EntityPlayerMPFake createShadow(MinecraftServer server, ServerPlayer player)
+    /// Requests a shadow player
+    public static void createShadow(MinecraftServer server, ServerPlayer player)
     {
+        ((ServerPlayerInterface) player).setPendingShadow();
         player.connection.disconnect(Component.translatable("multiplayer.disconnect.duplicate_login"));
-        ServerLevel worldIn = player.level();//.getWorld(player.dimension);
-        GameProfile gameprofile = player.getGameProfile();
-        EntityPlayerMPFake playerShadow = new EntityPlayerMPFake(server, worldIn, gameprofile, player.clientInformation(), true);
-        playerShadow.setChatSession(player.getChatSession());
-        server.getPlayerList().placeNewPlayer(new FakeClientConnection(PacketFlow.SERVERBOUND), playerShadow, new CommonListenerCookie(gameprofile, 0, player.clientInformation(), true, new ClientDebugInfo()));
+    }
+
+    /// Actually spawns the shadow, called after the existing player has been fully removed
+    public static void spawnShadowNow(ServerPlayer oldPlayer) {
+        ServerLevel worldIn = oldPlayer.level();
+        PlayerList playerList = worldIn.getServer().getPlayerList();
+        
+        // too many times this got broken, let's assert
+        if (playerList.getPlayerByName(oldPlayer.getPlainTextName()) != null) {
+            throw new IllegalStateException("Fake player spawn phase before real player disconnected");
+        }
+        
+        GameProfile gameprofile = oldPlayer.getGameProfile();
+        EntityPlayerMPFake playerShadow = new EntityPlayerMPFake(worldIn.getServer(), worldIn, gameprofile, oldPlayer.clientInformation(), true);
+        playerShadow.setChatSession(oldPlayer.getChatSession());
+        playerList.placeNewPlayer(new FakeClientConnection(PacketFlow.SERVERBOUND), playerShadow, new CommonListenerCookie(gameprofile, 0, oldPlayer.clientInformation(), true, new ClientDebugInfo()));
         loadPlayerData(playerShadow);
 
-        playerShadow.setHealth(player.getHealth());
-        playerShadow.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
-        playerShadow.gameMode.changeGameModeForPlayer(player.gameMode.getGameModeForPlayer());
-        ((ServerPlayerInterface) playerShadow).getActionPack().copyFrom(((ServerPlayerInterface) player).getActionPack());
+        playerShadow.setHealth(oldPlayer.getHealth());
+        playerShadow.connection.teleport(oldPlayer.getX(), oldPlayer.getY(), oldPlayer.getZ(), oldPlayer.getYRot(), oldPlayer.getXRot());
+        playerShadow.gameMode.changeGameModeForPlayer(oldPlayer.gameMode.getGameModeForPlayer());
+        ((ServerPlayerInterface) playerShadow).getActionPack().copyFrom(((ServerPlayerInterface) oldPlayer).getActionPack());
         // this might create problems if a player logs back in...
         playerShadow.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(0.6F);
-        playerShadow.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, player.getEntityData().get(DATA_PLAYER_MODE_CUSTOMISATION));
+        playerShadow.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, oldPlayer.getEntityData().get(DATA_PLAYER_MODE_CUSTOMISATION));
 
 
-        server.getPlayerList().broadcastAll(new ClientboundRotateHeadPacket(playerShadow, (byte) (player.yHeadRot * 256 / 360)), playerShadow.level().dimension());
-        server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, playerShadow));
+        playerList.broadcastAll(new ClientboundRotateHeadPacket(playerShadow, (byte) (oldPlayer.yHeadRot * 256 / 360)), playerShadow.level().dimension());
+        playerList.broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, playerShadow));
         //player.world.getChunkManager().updatePosition(playerShadow);
-        playerShadow.getAbilities().flying = player.getAbilities().flying;
-        return playerShadow;
+        playerShadow.getAbilities().flying = oldPlayer.getAbilities().flying;
     }
 
     public static EntityPlayerMPFake respawnFake(MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation cli)

@@ -9,4 +9,6 @@ public interface ServerPlayerInterface
     boolean isInvalidEntityObject();
     long getMenuGeneration();
     boolean isClosingMenu();
+    void setPendingShadow();
+    boolean isPendingShadow();
 }

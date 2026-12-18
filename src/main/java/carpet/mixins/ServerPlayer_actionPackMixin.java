@@ -35,4 +35,17 @@ public abstract class ServerPlayer_actionPackMixin implements ServerPlayerInterf
     {
         actionPack.onUpdate();
     }
+
+    @Unique
+    private boolean isPendingShadow;
+
+    @Override
+    public void setPendingShadow() {
+        isPendingShadow = true;
+    }
+
+    @Override
+    public boolean isPendingShadow() {
+        return isPendingShadow;
+    }
 }
