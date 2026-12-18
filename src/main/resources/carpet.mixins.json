@@ -10,7 +10,6 @@
     "CommandBox_customRequirementsMixin",
     "ParseContext_commandSourceMixin",
     "PermissionCheckTypes_carpetMixin",
-    "ServerGamePacketListenerImplMixin",
 
     "PerfCommand_permissionMixin",
     "FillCommandMixin",
