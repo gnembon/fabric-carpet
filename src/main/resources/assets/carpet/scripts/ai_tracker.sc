@@ -32,7 +32,7 @@ global_functions = {
             abnoxious_visuals = [];
             visuals = [];
             half_width = e~'width'/2;
-            villager_height = e~'height';
+            height = e~'height';
             __create_box(abnoxious_visuals, e,
                   [-8,-6,-8],
                   [9,7,9],
