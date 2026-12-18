@@ -2,25 +2,32 @@ package carpet.mixins;
 
 import net.minecraft.world.level.ServerExplosion;
 import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Debug;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.Vec3;
+
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
+import com.llamalad7.mixinextras.sugar.Local;
+
 import static carpet.script.CarpetEventServer.Event.EXPLOSION_OUTCOME;
 
+@Debug(export = true)
 @Mixin(value = ServerExplosion.class, priority = 990)
 public abstract class Explosion_scarpetEventMixin
 {
@@ -40,16 +47,15 @@ public abstract class Explosion_scarpetEventMixin
     {
         affectedEntities.clear();
     }
-
-    @Redirect(method = "hurtEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onExplosionHit(Lnet/minecraft/world/entity/Entity;)V"))
-    private void onEntityHit(Entity instance, Entity entity)
-    {
-        affectedEntities.add(instance);
-        instance.onExplosionHit(entity);
+    
+    @Inject(method = "hurtEntities",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onExplosionHit(Lnet/minecraft/world/entity/Entity;)V"))
+    private void onEntityHit(CallbackInfo ci, @Local Entity entity) {
+        affectedEntities.add(entity);
     }
 
     @Inject(method = "explode", locals = LocalCapture.CAPTURE_FAILHARD, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/ServerExplosion;hurtEntities()V", shift = At.Shift.AFTER))
-    private void onExplosionDone(CallbackInfoReturnable<Integer> cir, List toBlow)
+    private void onExplosionDone(CallbackInfoReturnable<Integer> cir, List<BlockPos> toBlow)
     {
         if (EXPLOSION_OUTCOME.isNeeded() && !level.isClientSide())
         {
