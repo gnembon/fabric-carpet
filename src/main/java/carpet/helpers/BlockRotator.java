@@ -32,7 +32,6 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -130,9 +129,8 @@ public class BlockRotator
         }
         else if (block instanceof CrafterBlock)
         {
-            EnumProperty<FrontAndTop> orientation = BlockStateProperties.ORIENTATION;
-            FrontAndTop frontAndTop = state.getValue(orientation);
-            newState = state.setValue(orientation, FrontAndTop.fromFrontAndTop(frontAndTop.front().getOpposite(), frontAndTop.top()));
+            FrontAndTop frontAndTop = state.getValue(BlockStateProperties.ORIENTATION);
+            newState = state.setValue(BlockStateProperties.ORIENTATION, FrontAndTop.fromFrontAndTop(frontAndTop.front().getOpposite(), frontAndTop.top()));
         }
         else if (block instanceof PistonBaseBlock)
         {
