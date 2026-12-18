@@ -1,6 +1,9 @@
 package carpet.helpers;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
+import carpet.compat.FabricCommandCompat;
+
 import java.util.function.Predicate;
 
 import net.minecraft.commands.CommandSource;
@@ -27,9 +30,14 @@ import net.minecraft.world.phys.Vec3;
 public record CommandSourceRequirement<T extends PermissionSetSupplier>(Predicate<CommandSourceStack> requirement) implements Predicate<T>
 {
     @Override
-    public boolean test(T context)
+    public boolean test(T ctx)
     {
         CommandSourceStack source;
+        PermissionSetSupplier context = ctx;
+        if (context instanceof ParseContext pc) {
+            context = FabricCommandCompat.unwrapContextFromFabric(pc);
+        }
+        
         if (context instanceof CommandSourceStack commandSource)
         {
             source = commandSource;
