@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 
-/// Saves the command source for commands in some contexts where the game doesn't.
+/// Saves the command source for commands in some contexts where the game doesn't, such as command being sent by server console.
 /// Designed to stack with
 /// https://github.com/FabricMC/fabric-api/blob/26.4/fabric-permission-api-v1/src/main/java/net/fabricmc/fabric/mixin/permission/ParseContextMixin.java
 @Mixin(value = ParseContext.class, priority = 950)
