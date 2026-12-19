@@ -1,7 +1,7 @@
 package carpet.patches;
 
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.chat.ChatType.Bound;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -21,12 +21,15 @@ public class NetHandlerPlayServerFake extends ServerGamePacketListenerImpl
     }
 
     @Override
-    public void disconnect(Component message)
+    public void disconnect(DisconnectionDetails details)
     {
-        if (message.getContents() instanceof TranslatableContents text && (text.getKey().equals("multiplayer.disconnect.idling") || text.getKey().equals("multiplayer.disconnect.duplicate_login")))
+        if (details.reason().getContents() instanceof TranslatableContents text && text.getKey().equals("multiplayer.disconnect.not_whitelisted"))
         {
-            ((EntityPlayerMPFake) player).kill(message);
+            // Whitelist stuff triggers this in multiple places and we shouldn't let fake players randomly disconnect
+            // as we don't expect them to be whitelisted
+            return;
         }
+        ((EntityPlayerMPFake) player).kill(details.reason());
     }
 
     @Override
