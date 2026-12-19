@@ -26,7 +26,7 @@ public class StandingAndWallBlockItem_creativeNoClipMixin
     )
     {
         Player player = itemcontext.getPlayer();
-        if (CarpetSettings.creativeNoClip && player != null && player.isCreative() && player.getAbilities().flying)
+        if (CarpetSettings.isNoClipFlying(player))
         {
             // copy from canPlace
             VoxelShape voxelShape = state.getCollisionShape(worldView, pos, context);

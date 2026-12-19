@@ -2,7 +2,6 @@ package carpet.mixins;
 
 import carpet.CarpetSettings;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.material.PushReaction;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +17,7 @@ public class ShulkerBoxBlockEntity_creativeNoClipMixin
     ))
     private PushReaction getPistonBehaviourOfNoClipPlayers(Entity entity)
     {
-        if (CarpetSettings.creativeNoClip && entity instanceof Player && (((Player) entity).isCreative()) && ((Player) entity).getAbilities().flying)
+        if (CarpetSettings.isNoClipFlying(entity))
             return PushReaction.IGNORE_ENTITY;
         return entity.getPistonPushReaction();
     }

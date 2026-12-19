@@ -24,7 +24,7 @@ public class BlockItem_creativeNoClipMixin
                                        BlockPlaceContext contextOuter, BlockState stateOuter)
     {
         Player player = contextOuter.getPlayer();
-        if (CarpetSettings.creativeNoClip && player != null && player.isCreative() && player.getAbilities().flying)
+        if (CarpetSettings.isNoClipFlying(player))
         {
             // copy from canPlace
             VoxelShape voxelShape = state.getCollisionShape(world, pos, context);

@@ -23,7 +23,7 @@ public abstract class Player_creativeNoClipMixin extends LivingEntity
     )
     private boolean canClipTroughWorld(Player playerEntity)
     {
-        return playerEntity.isSpectator() || (CarpetSettings.creativeNoClip && playerEntity.isCreative() && playerEntity.getAbilities().flying);
+        return playerEntity.isSpectator() || CarpetSettings.isNoClipFlying(playerEntity);
 
     }
 
@@ -33,7 +33,7 @@ public abstract class Player_creativeNoClipMixin extends LivingEntity
     )
     private boolean collidesWithEntities(Player playerEntity)
     {
-        return playerEntity.isSpectator() || (CarpetSettings.creativeNoClip && playerEntity.isCreative() && playerEntity.getAbilities().flying);
+        return playerEntity.isSpectator() || CarpetSettings.isNoClipFlying(playerEntity);
     }
 
     @Redirect(method = "updatePlayerPose", at = @At(
@@ -42,6 +42,6 @@ public abstract class Player_creativeNoClipMixin extends LivingEntity
     )
     private boolean spectatorsDontPose(Player playerEntity)
     {
-        return playerEntity.isSpectator() || (CarpetSettings.creativeNoClip && playerEntity.isCreative() && playerEntity.getAbilities().flying);
+        return playerEntity.isSpectator() || CarpetSettings.isNoClipFlying(playerEntity);
     }
 }

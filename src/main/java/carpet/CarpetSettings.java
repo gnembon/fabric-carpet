@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.border.BorderStatus;
 import net.minecraft.world.level.border.WorldBorder;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -858,10 +859,9 @@ public class CarpetSettings
             category = {CREATIVE, CLIENT}
     )
     public static boolean creativeNoClip = false;
-    public static boolean isCreativeFlying(Entity entity)
+    public static boolean isNoClipFlying(@Nullable Entity entity)
     {
-        // #todo replace after merger to 1.17
-        return CarpetSettings.creativeNoClip && entity instanceof Player && (((Player) entity).isCreative()) && ((Player) entity).getAbilities().flying;
+        return CarpetSettings.creativeNoClip && entity instanceof Player p && p.isCreative() && p.getAbilities().flying;
     }
 
 
