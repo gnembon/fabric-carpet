@@ -2,6 +2,8 @@ package carpet.patches;
 
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.PlayerChatMessage;
+import net.minecraft.network.chat.ChatType.Bound;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,8 +38,10 @@ public class NetHandlerPlayServerFake extends ServerGamePacketListenerImpl
             player.level().getChunkSource().move(player);
         }
     }
+    
+    @Override
+    public void sendPlayerChatMessage(PlayerChatMessage message, Bound chatType) {
+        // we don't want the server to accumulate pending to confirm signed messages on fakes
+    }
 
 }
-
-
-
