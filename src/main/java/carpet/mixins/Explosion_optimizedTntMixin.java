@@ -46,7 +46,7 @@ public abstract class Explosion_optimizedTntMixin
             cancellable = true)
     private void calculateExplodedPositionsCM(final CallbackInfoReturnable<List<BlockPos>> cir)
     {
-        if (CarpetSettings.optimizedTNT && !level.isClientSide() && !(this.source instanceof WindCharge))
+        if (CarpetSettings.optimizedTNT && !level.isClientSide() && !(this.source instanceof WindCharge) && this.source != null)
         {
             cir.setReturnValue(OptimizedExplosion.doExplosionA((Explosion) (Object) this, eLogger));
         }
