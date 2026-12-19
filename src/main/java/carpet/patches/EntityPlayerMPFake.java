@@ -145,7 +145,8 @@ public class EntityPlayerMPFake extends ServerPlayer
     }
 
     /// Actually spawns the shadow, called after the existing player has been fully removed
-    public static void spawnShadowNow(ServerPlayer oldPlayer) {
+    public static void spawnShadowNow(ServerPlayer oldPlayer)
+    {
         ServerLevel worldIn = oldPlayer.level();
         PlayerList playerList = worldIn.getServer().getPlayerList();
         

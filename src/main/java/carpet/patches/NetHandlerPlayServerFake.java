@@ -43,7 +43,8 @@ public class NetHandlerPlayServerFake extends ServerGamePacketListenerImpl
     }
     
     @Override
-    public void sendPlayerChatMessage(PlayerChatMessage message, Bound chatType) {
+    public void sendPlayerChatMessage(PlayerChatMessage message, Bound chatType)
+    {
         // we don't want the server to accumulate pending to confirm signed messages on fakes
     }
 

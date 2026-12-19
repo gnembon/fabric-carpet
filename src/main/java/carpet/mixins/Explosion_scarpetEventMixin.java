@@ -48,7 +48,8 @@ public abstract class Explosion_scarpetEventMixin
     
     @Inject(method = "hurtEntities",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onExplosionHit(Lnet/minecraft/world/entity/Entity;)V"))
-    private void onEntityHit(CallbackInfo ci, @Local Entity entity) {
+    private void onEntityHit(CallbackInfo ci, @Local Entity entity)
+    {
         affectedEntities.add(entity);
     }
 

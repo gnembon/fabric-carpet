@@ -34,7 +34,8 @@ public record CommandSourceRequirement<T extends PermissionSetSupplier>(Predicat
     {
         CommandSourceStack source;
         PermissionSetSupplier context = ctx;
-        if (context instanceof ParseContext pc) {
+        if (context instanceof ParseContext pc)
+        {
             context = FabricCommandCompat.unwrapContextFromFabric(pc);
         }
         

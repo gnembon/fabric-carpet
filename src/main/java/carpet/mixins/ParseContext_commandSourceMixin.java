@@ -18,11 +18,13 @@ import com.llamalad7.mixinextras.sugar.Local;
 public interface ParseContext_commandSourceMixin
 {
     @ModifyReturnValue(method = "of(Lnet/minecraft/commands/CommandSourceStack;)Lnet/minecraft/commands/ParseContext;", at = @At("RETURN"))
-    private static ParseContext retainCommandSource(ParseContext original, @Local(argsOnly = true) CommandSourceStack source) {
+    private static ParseContext retainCommandSource(ParseContext original, @Local(argsOnly = true) CommandSourceStack source)
+    {
         return CommandSourceRequirement.withSource(original, source);
     }
     @ModifyReturnValue(method = "of(Lnet/minecraft/server/level/ServerPlayer;)Lnet/minecraft/commands/ParseContext;", at = @At("RETURN"))
-    private static ParseContext retainPlayerSource(ParseContext original, @Local(argsOnly = true) ServerPlayer player) {
+    private static ParseContext retainPlayerSource(ParseContext original, @Local(argsOnly = true) ServerPlayer player)
+    {
         return CommandSourceRequirement.withSource(original, player.createCommandSourceStack());
     }
 }
