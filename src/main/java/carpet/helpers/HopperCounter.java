@@ -1,6 +1,5 @@
 package carpet.helpers;
 
-import carpet.CarpetServer;
 import carpet.script.utils.RecipeHelper;
 import carpet.utils.Messenger;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
@@ -412,10 +411,6 @@ public class HopperCounter
         {
             return direct;
         }
-        if (CarpetServer.minecraft_server == null)
-        {
-            return WHITE;
-        }
 
         Identifier id = registryAccess.lookupOrThrow(Registries.ITEM).getKey(item);
         if (id == null)
@@ -423,7 +418,7 @@ public class HopperCounter
             return null;
         }
 
-        for (Recipe<?> r : RecipeHelper.getRecipesForOutput(CarpetServer.minecraft_server.getRecipeManager(), id, level))
+        for (Recipe<?> r : RecipeHelper.getRecipesForOutput(level.getServer().getRecipeManager(), id, level))
         {
             for (Ingredient ingredient : r.placementInfo().ingredients())
             {
