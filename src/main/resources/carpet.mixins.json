@@ -166,6 +166,7 @@
     "Level_movableBEMixin",
     "LevelChunk_movableBEMixin",
     "Player_creativeNoClipMixin",
+	"Entity_creativeNoClipMixin",
     "PistonMovingBlockEntity_playerHandlingMixin",
     "BlockItem_creativeNoClipMixin",
     "StandingAndWallBlockItem_creativeNoClipMixin",
