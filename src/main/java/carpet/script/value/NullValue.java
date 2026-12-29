@@ -2,9 +2,6 @@ package carpet.script.value;
 
 import java.util.ArrayList;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 
@@ -87,16 +84,6 @@ public class NullValue extends NumericValue // TODO check nonsingleton code
     public int hashCode()
     {
         return 0;
-    }
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        if (!force)
-        {
-            throw new NBTSerializableValue.IncompatibleTypeException(this);
-        }
-        return StringTag.valueOf("null");
     }
 
     @Override

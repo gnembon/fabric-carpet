@@ -16,9 +16,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.Tag;
-
 public class ThreadValue extends LazyListValue
 {
     private final CompletableFuture<Value> taskFuture;
@@ -126,16 +123,6 @@ public class ThreadValue extends LazyListValue
     public int hashCode()
     {
         return Long.hashCode(id);
-    }
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        if (!force)
-        {
-            throw new NBTSerializableValue.IncompatibleTypeException(this);
-        }
-        return getValue().toTag(true, regs);
     }
 
     @Override

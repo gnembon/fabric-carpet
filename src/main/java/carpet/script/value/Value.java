@@ -12,9 +12,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.Tag;
-
 import org.jspecify.annotations.Nullable;
 
 public abstract class Value implements Comparable<Value>, Cloneable
@@ -258,8 +255,6 @@ public abstract class Value implements Comparable<Value>, Cloneable
             throw new InternalExpressionException("Cannot make a copy of value: " + this);
         }
     }
-
-    public abstract Tag toTag(boolean force, RegistryAccess regs);
 
     public JsonElement toJson()
     {

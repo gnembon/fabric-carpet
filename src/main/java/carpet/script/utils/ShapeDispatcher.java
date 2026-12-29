@@ -18,6 +18,7 @@ import carpet.script.value.MapValue;
 import carpet.script.value.NBTSerializableValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
+import carpet.script.value.TagConversions;
 import carpet.script.value.Value;
 import carpet.script.value.ValueConversions;
 
@@ -1545,7 +1546,7 @@ public class ShapeDispatcher
         @Override
         public Tag toTag(Value value, final RegistryAccess regs)
         {
-            return value.toTag(true, regs);
+            return TagConversions.toTag(value, true, regs);
         }
 
         @Override

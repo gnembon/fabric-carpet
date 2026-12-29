@@ -3,18 +3,13 @@ package carpet.script.value;
 import carpet.script.exception.InternalExpressionException;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import net.minecraft.core.RegistryAccess;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Locale;
-
-import net.minecraft.nbt.DoubleTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.LongTag;
-import net.minecraft.nbt.Tag;
 
 import static java.lang.Math.abs;
 import static java.lang.Math.signum;
@@ -279,30 +274,12 @@ public class NumericValue extends Value
         return (int) getLong();
     }
 
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
+    /**
+     * @return the exact integer backing this number, or {@code null} if it is backed by a double
+     */
+    public @Nullable Long getLongValue()
     {
-        if (longValue != null)
-        {
-            if (abs(longValue) < Integer.MAX_VALUE - 2)
-            {
-                return IntTag.valueOf((int) (long) longValue);
-            }
-            return LongTag.valueOf(longValue);
-        }
-        long lv = getLong();
-        if (value == (double) lv)
-        {
-            if (abs(value) < Integer.MAX_VALUE - 2)
-            {
-                return IntTag.valueOf((int) lv);
-            }
-            return LongTag.valueOf(getLong());
-        }
-        else
-        {
-            return DoubleTag.valueOf(value);
-        }
+        return longValue;
     }
 
     @Override

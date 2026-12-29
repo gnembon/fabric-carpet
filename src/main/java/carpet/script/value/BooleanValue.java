@@ -2,9 +2,6 @@ package carpet.script.value;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.Tag;
 
 public class BooleanValue extends NumericValue
 {
@@ -52,12 +49,6 @@ public class BooleanValue extends NumericValue
     public int hashCode()
     {
         return Boolean.hashCode(boolValue);
-    }
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        return ByteTag.valueOf(boolValue);
     }
 
     @Override

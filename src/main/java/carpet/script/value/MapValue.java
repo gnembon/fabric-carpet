@@ -13,10 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-
 public class MapValue extends AbstractListValue implements ContainerValueInterface
 {
     private final Map<Value, Value> map;
@@ -247,21 +243,6 @@ public class MapValue extends AbstractListValue implements ContainerValueInterfa
     public int hashCode()
     {
         return map.hashCode();
-    }
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        CompoundTag tag = new CompoundTag();
-        map.forEach((k, v) ->
-        {
-            if (!force && !(k instanceof StringValue))
-            {
-                throw new NBTSerializableValue.IncompatibleTypeException(k);
-            }
-            tag.put(k.getString(), v.toTag(force, regs));
-        });
-        return tag;
     }
 
     @Override

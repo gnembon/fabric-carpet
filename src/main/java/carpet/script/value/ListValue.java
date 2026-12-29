@@ -8,23 +8,11 @@ import com.google.gson.JsonElement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
-
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.DoubleTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongTag;
-import net.minecraft.nbt.NumericTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 
 public class ListValue extends AbstractListValue implements ContainerValueInterface
 {
@@ -516,84 +504,6 @@ public class ListValue extends AbstractListValue implements ContainerValueInterf
     public int hashCode()
     {
         return items.hashCode();
-    }
-
-    private enum TagTypeCompat
-    {
-        INT,
-        LONG,
-        DBL,
-        LIST,
-        MAP,
-        STRING;
-
-        private static TagTypeCompat getType(Tag tag)
-        {
-            if (tag instanceof IntTag)
-            {
-                return INT;
-            }
-            if (tag instanceof LongTag)
-            {
-                return LONG;
-            }
-            if (tag instanceof DoubleTag)
-            {
-                return DBL;
-            }
-            if (tag instanceof ListTag)
-            {
-                return LIST;
-            }
-            if (tag instanceof CompoundTag)
-            {
-                return MAP;
-            }
-            return STRING;
-        }
-    }
-
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        int argSize = items.size();
-        if (argSize == 0)
-        {
-            return new ListTag();
-        }
-        ListTag tag = new ListTag();
-        if (argSize == 1)
-        {
-            tag.add(items.get(0).toTag(force, regs));
-            return tag;
-        }
-        // figuring out the types
-        List<Tag> tags = new ArrayList<>();
-        items.forEach(v -> tags.add(v.toTag(force, regs)));
-        Set<TagTypeCompat> cases = EnumSet.noneOf(TagTypeCompat.class);
-        tags.forEach(t -> cases.add(TagTypeCompat.getType(t)));
-        if (cases.size() == 1) // well, one type of items
-        {
-            tag.addAll(tags);
-            return tag;
-        }
-        if (cases.contains(TagTypeCompat.LIST)
-                || cases.contains(TagTypeCompat.MAP)
-                || cases.contains(TagTypeCompat.STRING)) // incompatible types
-        {
-            if (!force)
-            {
-                throw new NBTSerializableValue.IncompatibleTypeException(this);
-            }
-            tags.forEach(t -> tag.add(StringTag.valueOf(t.asString().orElseThrow())));
-            return tag;
-        }
-        // only numbers / mixed types
-        tags.forEach(cases.contains(TagTypeCompat.DBL)
-                ? t -> tag.add(DoubleTag.valueOf(((NumericTag) t).doubleValue()))
-                : t -> tag.add(LongTag.valueOf(((NumericTag) t).longValue())));
-        return tag;
     }
 
     @Override

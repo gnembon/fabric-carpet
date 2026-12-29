@@ -104,7 +104,7 @@ import java.util.stream.Stream;
 import static carpet.script.value.NBTSerializableValue.nameFromRegistryId;
 
 // TODO: decide whether copy(entity) should duplicate entity in the world.
-public class EntityValue extends Value
+public class EntityValue extends Value implements TagSerializable
 {
     private Entity entity;
 

@@ -7,10 +7,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
-
 public abstract class LazyListValue extends AbstractListValue implements Iterator<Value>
 {
     public static LazyListValue rangeDouble(double from, double to, double step)
@@ -240,13 +236,4 @@ public abstract class LazyListValue extends AbstractListValue implements Iterato
         return ("i" + getString()).hashCode();
     }
 
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        if (!force)
-        {
-            throw new NBTSerializableValue.IncompatibleTypeException(this);
-        }
-        return StringTag.valueOf(getString());
-    }
 }

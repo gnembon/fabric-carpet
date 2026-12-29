@@ -2,15 +2,13 @@ package carpet.script.value;
 
 import carpet.script.exception.InternalExpressionException;
 import com.google.gson.JsonElement;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.Tag;
 
 public class UndefValue extends NullValue
 {
     public static final UndefValue UNDEF = new UndefValue();
     public static final UndefValue EOL = new UndefValue();
 
-    private RuntimeException getError()
+    public RuntimeException getError()
     {
         return new InternalExpressionException("variable " + boundVariable + " was used before initialization under 'strict' app config");
     }
@@ -83,12 +81,6 @@ public class UndefValue extends NullValue
 
     @Override
     public int hashCode()
-    {
-        throw getError();
-    }
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
     {
         throw getError();
     }

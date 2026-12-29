@@ -30,6 +30,7 @@ import carpet.script.value.MapValue;
 import carpet.script.value.NBTSerializableValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
+import carpet.script.value.TagConversions;
 import carpet.script.value.Value;
 import carpet.script.value.ValueConversions;
 import com.google.common.collect.Lists;
@@ -486,7 +487,7 @@ public class Auxiliary
             Tag tag;
             try
             {
-                tag = v.toTag(force, ((CarpetContext)c).registryAccess());
+                tag = TagConversions.toTag(v, force, ((CarpetContext)c).registryAccess());
             }
             catch (NBTSerializableValue.IncompatibleTypeException exception)
             {

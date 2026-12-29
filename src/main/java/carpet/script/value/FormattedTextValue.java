@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.MutableComponent;
 
-public class FormattedTextValue extends StringValue
+public class FormattedTextValue extends StringValue implements TagSerializable
 {
     private Component text;
 

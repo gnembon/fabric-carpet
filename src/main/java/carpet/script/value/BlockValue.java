@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
 
 import static carpet.script.value.NBTSerializableValue.nameFromResource;
 
-public class BlockValue extends Value
+public class BlockValue extends Value implements TagSerializable
 {
     private BlockState blockState;
     private final BlockPos pos;

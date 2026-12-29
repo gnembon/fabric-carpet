@@ -58,7 +58,7 @@ import net.minecraft.world.phys.AABB;
 
 import org.jspecify.annotations.Nullable;
 
-public class NBTSerializableValue extends Value implements ContainerValueInterface
+public class NBTSerializableValue extends Value implements ContainerValueInterface, TagSerializable
 {
     private String nbtString = null;
     private Tag nbtTag = null;

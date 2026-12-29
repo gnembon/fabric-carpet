@@ -19,10 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
-
 import org.jspecify.annotations.Nullable;
 
 public class FunctionValue extends Value implements Fluff.ILazyFunction
@@ -301,16 +297,6 @@ public class FunctionValue extends Value implements Fluff.ILazyFunction
     public String getVarArgs()
     {
         return varArgs;
-    }
-
-    @Override
-    public Tag toTag(boolean force, RegistryAccess regs)
-    {
-        if (!force)
-        {
-            throw new NBTSerializableValue.IncompatibleTypeException(this);
-        }
-        return StringTag.valueOf(getString());
     }
 
     public void assertArgsOk(List<?> list, Consumer<Boolean> feedback)

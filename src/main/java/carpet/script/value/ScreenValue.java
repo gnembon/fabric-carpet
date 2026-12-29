@@ -73,7 +73,7 @@ import org.jspecify.annotations.Nullable;
 
 import static net.minecraft.world.inventory.MenuType.*;
 
-public class ScreenValue extends Value
+public class ScreenValue extends Value implements TagSerializable
 {
     // Variable binding shallow-clones Values; aliases must share callback and lifetime state.
     private final ScreenValue reference = this;
@@ -558,7 +558,7 @@ public class ScreenValue extends Value
     @Override
     public Tag toTag(boolean force, RegistryAccess regs)
     {
-        if (reference.closed) return Value.NULL.toTag(true, regs);
+        if (reference.closed) return TagConversions.toTag(Value.NULL, true, regs);
         return ServerThread.call(scriptServer.server, () -> menuTag(regs));
     }
 
@@ -566,7 +566,7 @@ public class ScreenValue extends Value
     {
         if (!isOpen())
         {
-            return Value.NULL.toTag(true, regs);
+            return TagConversions.toTag(Value.NULL, true, regs);
         }
 
         ListTag nbtList = new ListTag();
