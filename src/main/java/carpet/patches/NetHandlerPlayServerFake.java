@@ -48,4 +48,10 @@ public class NetHandlerPlayServerFake extends ServerGamePacketListenerImpl
         // we don't want the server to accumulate pending to confirm signed messages on fakes
     }
 
+    @Override
+    public boolean hasClientLoaded()
+    {
+        return true;
+    }
+
 }

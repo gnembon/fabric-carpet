@@ -103,7 +103,7 @@ public class EntityPlayerMPFake extends ServerPlayer
             EntityPlayerMPFake instance = new EntityPlayerMPFake(server, worldIn, current, ClientInformation.createDefault(), false);
             instance.fixStartingPosition = () -> instance.snapTo(pos.x, pos.y, pos.z, (float) yaw, (float) pitch);
             server.getPlayerList().placeNewPlayer(new FakeClientConnection(PacketFlow.SERVERBOUND), instance, new CommonListenerCookie(current, 0, instance.clientInformation(), false, new ClientDebugInfo()));
-            loadPlayerData(instance);
+            loadPlayerData(instance, false);
             instance.stopRiding(); // otherwise the created fake player will be on the vehicle
             instance.teleportTo(worldIn, pos.x, pos.y, pos.z, Set.of(), (float) yaw, (float) pitch, true);
             instance.setHealth(20.0F);
@@ -112,7 +112,7 @@ public class EntityPlayerMPFake extends ServerPlayer
             instance.gameMode.changeGameModeForPlayer(gamemode);
             server.getPlayerList().broadcastAll(new ClientboundRotateHeadPacket(instance, (byte) (instance.yHeadRot * 256 / 360)), dimensionId);//instance.dimension);
             server.getPlayerList().broadcastAll(ClientboundEntityPositionSyncPacket.of(instance), dimensionId);//instance.dimension);
-            //instance.world.getChunkManager(). updatePosition(instance);
+            instance.level().getChunkSource().move(instance);
             instance.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7f); // show all model layers (incl. capes)
             instance.getAbilities().flying = flying;
         }, server);
@@ -124,7 +124,7 @@ public class EntityPlayerMPFake extends ServerPlayer
         return resolvableProfile.resolveProfile(server.services().profileResolver());
     }
 
-    private static void loadPlayerData(EntityPlayerMPFake player)
+    private static void loadPlayerData(EntityPlayerMPFake player, boolean loadVehicle)
     {
         try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(player.problemPath(), CarpetSettings.LOG))
         {
@@ -132,7 +132,10 @@ public class EntityPlayerMPFake extends ServerPlayer
             optional.ifPresent( valueInput -> {
                 player.load(valueInput);
                 player.loadAndSpawnEnderPearls(valueInput);
-                player.loadAndSpawnParentVehicle(valueInput);
+                if (loadVehicle)
+                {
+                    player.loadAndSpawnParentVehicle(valueInput);
+                }
             });
         }
     }
@@ -158,8 +161,9 @@ public class EntityPlayerMPFake extends ServerPlayer
         GameProfile gameprofile = oldPlayer.getGameProfile();
         EntityPlayerMPFake playerShadow = new EntityPlayerMPFake(worldIn.getServer(), worldIn, gameprofile, oldPlayer.clientInformation(), true);
         playerShadow.setChatSession(oldPlayer.getChatSession());
+        playerShadow.fixStartingPosition = () -> playerShadow.snapTo(oldPlayer.getX(), oldPlayer.getY(), oldPlayer.getZ(), oldPlayer.getYRot(), oldPlayer.getXRot());
         playerList.placeNewPlayer(new FakeClientConnection(PacketFlow.SERVERBOUND), playerShadow, new CommonListenerCookie(gameprofile, 0, oldPlayer.clientInformation(), true, new ClientDebugInfo()));
-        loadPlayerData(playerShadow);
+        loadPlayerData(playerShadow, true);
 
         playerShadow.setHealth(oldPlayer.getHealth());
         playerShadow.connection.teleport(oldPlayer.getX(), oldPlayer.getY(), oldPlayer.getZ(), oldPlayer.getYRot(), oldPlayer.getXRot());
@@ -172,7 +176,7 @@ public class EntityPlayerMPFake extends ServerPlayer
 
         playerList.broadcastAll(new ClientboundRotateHeadPacket(playerShadow, (byte) (oldPlayer.yHeadRot * 256 / 360)), playerShadow.level().dimension());
         playerList.broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, playerShadow));
-        //player.world.getChunkManager().updatePosition(playerShadow);
+        playerShadow.level().getChunkSource().move(playerShadow);
         playerShadow.getAbilities().flying = oldPlayer.getAbilities().flying;
     }
 
@@ -280,6 +284,12 @@ public class EntityPlayerMPFake extends ServerPlayer
     @Override
     public boolean allowsListing() {
         return CarpetSettings.allowListingFakePlayers;
+    }
+
+    @Override
+    public int requestedViewDistance()
+    {
+        return this.isAShadow ? super.requestedViewDistance() : this.level().getServer().getPlayerList().getViewDistance();
     }
 
     @Override
