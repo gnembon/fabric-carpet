@@ -171,7 +171,8 @@ public final class TagConversions
             {
                 throw new NBTSerializableValue.IncompatibleTypeException(list);
             }
-            tags.forEach(t -> tag.add(StringTag.valueOf(t.asString().orElseThrow())));
+            // string tags keep their raw content, other tags use their SNBT form
+            tags.forEach(t -> tag.add(StringTag.valueOf(t.asString().orElseGet(t::toString))));
             return tag;
         }
         // only numbers / mixed types

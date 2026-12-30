@@ -153,6 +153,9 @@ auxiliary_tests(p, origin) -> (
                 parse_nbt(encode_nbt({'a' -> 2, 'b' -> 'yes'})) == {'a' -> 2, 'b' -> 'yes'}
         ],
         ['encode_nbt list', _() -> parse_nbt(encode_nbt([1, 2, 3])) == [1, 2, 3]],
+        ['encode_nbt forced mixed list', _() ->
+            parse_nbt(encode_nbt([1, 'a', [2], {'k' -> 'v'}], true)) == ['1', 'a', '[2]', '{k:"v"}']
+        ],
         ['nbt_storage write, read and restore', _() -> (
             key = 'scarpet_tests:probe';
             previous = nbt_storage(key);
