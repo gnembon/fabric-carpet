@@ -1,7 +1,6 @@
 package carpet.script.utils;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.minecraft.util.Mth;
 
 import java.util.Map;
 import java.util.Random;
@@ -60,9 +59,9 @@ public class PerlinNoiseSampler
         double f = x + this.originX;
         double g = y + this.originY;
         double h = z + this.originZ;
-        int i = Mth.floor(f);
-        int j = Mth.floor(g);
-        int k = Mth.floor(h);
+        int i = (int) Math.floor(f);
+        int j = (int) Math.floor(g);
+        int k = (int) Math.floor(h);
         double l = f - (double) i;
         double m = g - (double) j;
         double n = h - (double) k;
@@ -73,7 +72,7 @@ public class PerlinNoiseSampler
         /*
         if (d != 0.0D) {
             double r = Math.min(e, m);
-            t = (double)Mth.floor(r / d) * d;
+            t = (double)(int) Math.floor(r / d) * d;
         } else {
             t = 0.0D;
         }*/
@@ -121,8 +120,8 @@ public class PerlinNoiseSampler
     {
         double f = x + this.originX;
         double g = y + this.originY;
-        int i = Mth.floor(f);
-        int j = Mth.floor(g);
+        int i = (int) Math.floor(f);
+        int j = (int) Math.floor(g);
         double l = f - (double) i;
         double m = g - (double) j;
         double o = perlinFade(l);
@@ -162,7 +161,7 @@ public class PerlinNoiseSampler
     public double sample1d(double x)
     {
         double f = x + this.originX;
-        int i = Mth.floor(f);
+        int i = (int) Math.floor(f);
         double l = f - i;
         double o = perlinFade(l);
         return this.sample1d(i, l, o) + 0.5;
