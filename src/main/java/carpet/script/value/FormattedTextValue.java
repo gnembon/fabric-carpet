@@ -99,6 +99,12 @@ public class FormattedTextValue extends StringValue implements TagSerializable
         return combine(this, o);
     }
 
+    @Override
+    protected Value reflectedAdd(Value left)
+    {
+        return combine(left, this);
+    }
+
     public Tag serialize(RegistryAccess regs)
     {
         return ComponentSerialization.CODEC.encodeStart(regs.createSerializationContext(NbtOps.INSTANCE), text).getOrThrow(InternalExpressionException::new);// text.getContents() Component.Serializer.toJson(text, regs);

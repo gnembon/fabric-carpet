@@ -72,13 +72,26 @@ public abstract class Value implements Comparable<Value>, Cloneable
 
     public Value add(Value o)
     {
-        if (o instanceof FormattedTextValue)
+        Value reflected = o.reflectedAdd(this);
+        if (reflected != null)
         {
-            return FormattedTextValue.combine(this, o);
+            return reflected;
         }
         String leftStr = this.getString();
         String rightStr = o.getString();
         return new StringValue(leftStr + rightStr);
+    }
+
+    /**
+     * Lets the right operand of {@code +} produce the result instead of the default string concatenation,
+     * e.g. so that formatted text keeps its formatting when added to a plain value.
+     *
+     * @param left the left operand
+     * @return the result, or {@code null} to fall back to string concatenation
+     */
+    protected @Nullable Value reflectedAdd(Value left)
+    {
+        return null;
     }
 
     public Value subtract(Value v)
