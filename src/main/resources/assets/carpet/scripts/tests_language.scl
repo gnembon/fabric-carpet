@@ -308,6 +308,8 @@ language_tests() -> [
             hash_code([1, 2]) == hash_code([1, 2])],
     ['print passes through the printed value', _() ->
         print('scarpet language test') == 'scarpet language test'],
+    ['logger passes the logged value through', _() ->
+        logger('debug', 'scarpet language test') == 'scarpet language test'],
     ['base64 encoding and UTF-8 round trip', _() ->
         encode_b64('Hi') == 'SGk=' &&
             decode_b64('SGk=') == 'Hi' &&

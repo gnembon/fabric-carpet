@@ -898,37 +898,6 @@ public class Auxiliary
             return Value.TRUE;
         });
 
-        expression.addImpureFunction("logger", lv ->
-        {
-            Value res;
-
-            if (lv.size() == 1)
-            {
-                res = lv.get(0);
-                CarpetScriptServer.LOG.info("{}", res.getString());
-            }
-            else if (lv.size() == 2)
-            {
-                String level = lv.get(0).getString().toLowerCase(Locale.ROOT);
-                res = lv.get(1);
-                switch (level)
-                {
-                    case "debug" -> CarpetScriptServer.LOG.debug("{}", res.getString());
-                    case "warn" -> CarpetScriptServer.LOG.warn("{}", res.getString());
-                    case "info" -> CarpetScriptServer.LOG.info("{}", res.getString());
-                    // Somehow issue deprecation
-                    case "fatal", "error" -> CarpetScriptServer.LOG.error("{}", res.getString());
-                    default -> throw new InternalExpressionException("Unknown log level for 'logger': " + level);
-                }
-            }
-            else
-            {
-                throw new InternalExpressionException("logger takes 1 or 2 arguments");
-            }
-
-            return res; // pass through for variables
-        });
-
         expression.addContextFunction("list_files", 2, (c, t, lv) ->
         {
             FileArgument fdesc = FileArgument.from(c, lv, true, FileArgument.Reason.READ);

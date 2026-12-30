@@ -19,6 +19,7 @@ import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ResolvedException;
 import carpet.script.exception.ReturnStatement;
 import carpet.script.language.Arithmetic;
+import carpet.script.language.Auxiliary;
 import carpet.script.language.ControlFlow;
 import carpet.script.language.DataStructures;
 import carpet.script.language.Functions;
@@ -883,6 +884,7 @@ public class Expression
         Functions.apply(this);
         Arithmetic.apply(this);
         Sys.apply(this);
+        Auxiliary.apply(this);
         Threading.apply(this);
         Loops.apply(this);
         DataStructures.apply(this);

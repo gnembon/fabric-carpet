@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Logging of the standalone scarpet interpreter: only warnings and errors, on stderr, so that stdout carries just the script output -->
+<!-- Logging of the standalone scarpet interpreter: on stderr, so that stdout carries just the script output.
+     Like in game, logger() messages show from the info level up, and debug ones are hidden. -->
 <Configuration status="WARN">
     <Appenders>
         <Console name="stderr" target="SYSTEM_ERR">
@@ -7,7 +8,7 @@
         </Console>
     </Appenders>
     <Loggers>
-        <Root level="warn">
+        <Root level="info">
             <AppenderRef ref="stderr"/>
         </Root>
     </Loggers>

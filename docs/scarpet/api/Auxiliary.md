@@ -343,16 +343,6 @@ Changes the header or footer of the player list for the specified targets.
 If `text` is `null` or an empty string it will remove the header or footer for the specified targets.
 In case the player has Carpet loggers running, the footer specified by Scarpet will appear above the loggers.
 
-### `logger(msg), logger(type, msg)`
-
-Prints the message to system logs, and not to chat.
-By default prints an info, unless you specify otherwise in the `type` parameter.
-
-Available output types:
-
-`'debug'`, `'warn'`, `'fatal'`, `'info'` and `'error'`
-
-
 ### `read_file(resource, type)`
 ### `delete_file(resource, type)`
 ### `write_file(resource, type, data, ...)`

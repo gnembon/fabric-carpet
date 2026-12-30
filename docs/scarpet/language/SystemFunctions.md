@@ -321,6 +321,19 @@ print('pi = '+pi) => prints: pi = 3.141592653589793
 print(str('pi = %.2f',pi)) => prints: pi = 3.14
 </pre>
 
+### `logger(msg), logger(type, msg)`
+
+Prints the message to system logs, and not to chat.
+By default prints an info, unless you specify otherwise in the `type` parameter.
+Like `print`, it passes `msg` through as its result.
+
+Available output types:
+
+`'debug'`, `'warn'`, `'fatal'`, `'info'` and `'error'`
+
+In game, the messages go to the server log. With the standalone scarpet interpreter, they go to the standard error,
+and in both cases `'debug'` messages aren't shown by default.
+
 ### `time()`
 
 Returns the number of milliseconds since 'some point', like Java's `System.nanoTime()`, which varies from system to 
