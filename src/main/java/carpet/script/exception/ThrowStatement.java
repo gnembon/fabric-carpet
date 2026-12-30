@@ -2,9 +2,12 @@ package carpet.script.exception;
 
 import carpet.script.Context;
 import carpet.script.Expression;
+import carpet.script.ScriptServer;
 import carpet.script.Token;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
+
+import org.jspecify.annotations.Nullable;
 
 public class ThrowStatement extends InternalExpressionException
 {
@@ -15,19 +18,20 @@ public class ThrowStatement extends InternalExpressionException
      * Creates a throw exception from a value, and assigns it a specified message.
      * <p>To be used when throwing from Scarpet's {@code throw} function
      *
+     * @param scriptServer Decides whether the stack trace is captured
      * @param data The value to pass
      * @param type Exception type
      */
-    public ThrowStatement(Value data, Throwables type)
+    public ThrowStatement(@Nullable ScriptServer scriptServer, Value data, Throwables type)
     {
-        super(type.getId());
+        super(scriptServer, type.getId());
         this.data = data;
         this.type = type;
     }
 
-    public ThrowStatement(Value data, Throwables parent, String subtype)
+    public ThrowStatement(@Nullable ScriptServer scriptServer, Value data, Throwables parent, String subtype)
     {
-        super(subtype);
+        super(scriptServer, subtype);
         this.data = data;
         this.type = new Throwables(subtype, parent);
     }
@@ -37,14 +41,15 @@ public class ThrowStatement extends InternalExpressionException
      * Conveniently creates a value from the {@code value} String
      * to be used easily in Java code
      *
+     * @param scriptServer Decides whether the stack trace is captured
      * @param message The message to display when not handled
      * @param type    An {@link Throwables} containing the inheritance data
      *                for this exception. When throwing from Java,
      *                those exceptions should be pre-registered.
      */
-    public ThrowStatement(String message, Throwables type)
+    public ThrowStatement(@Nullable ScriptServer scriptServer, String message, Throwables type)
     {
-        super(type.getId());
+        super(scriptServer, type.getId());
         this.data = StringValue.of(message);
         this.type = type;
     }

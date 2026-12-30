@@ -205,7 +205,7 @@ public class Auxiliary
                     }
                 }
             }
-            ParticleOptions particle = ShapeDispatcher.getParticleData(particleName, ParseContext.of(cc.source()));
+            ParticleOptions particle = ShapeDispatcher.getParticleData(cc.scriptServer(), particleName, ParseContext.of(cc.source()));
             Vec3 vec = locator.vec;
             if (player == null)
             {
@@ -230,7 +230,7 @@ public class Auxiliary
             CarpetContext cc = (CarpetContext) c;
             ServerLevel world = cc.level();
             String particleName = lv.get(0).getString();
-            ParticleOptions particle = ShapeDispatcher.getParticleData(particleName, ParseContext.of(cc.source()));
+            ParticleOptions particle = ShapeDispatcher.getParticleData(cc.scriptServer(), particleName, ParseContext.of(cc.source()));
             Vector3Argument pos1 = Vector3Argument.findIn(lv, 1);
             Vector3Argument pos2 = Vector3Argument.findIn(lv, pos1.offset);
             double density = 1.0;
@@ -267,14 +267,14 @@ public class Auxiliary
             ));
         });
 
-        expression.addContextFunction("item_display_name", 1, (c, t, lv) -> new FormattedTextValue(ValueConversions.getItemStackFromValue(lv.get(0), false, ((CarpetContext) c).registryAccess()).getHoverName()));
+        expression.addContextFunction("item_display_name", 1, (c, t, lv) -> new FormattedTextValue(ValueConversions.getItemStackFromValue(c.scriptServer(), lv.get(0), false, ((CarpetContext) c).registryAccess()).getHoverName()));
 
         expression.addContextFunction("particle_box", -1, (c, t, lv) ->
         {
             CarpetContext cc = (CarpetContext) c;
             ServerLevel world = cc.level();
             String particleName = lv.get(0).getString();
-            ParticleOptions particle = ShapeDispatcher.getParticleData(particleName, ParseContext.of(cc.source()));
+            ParticleOptions particle = ShapeDispatcher.getParticleData(cc.scriptServer(), particleName, ParseContext.of(cc.source()));
             Vector3Argument pos1 = Vector3Argument.findIn(lv, 1);
             Vector3Argument pos2 = Vector3Argument.findIn(lv, pos1.offset);
 
@@ -790,7 +790,7 @@ public class Auxiliary
             }
             if (scriptServer.stopAll)
             {
-                throw new ExitStatement(Value.NULL);
+                throw new ExitStatement(scriptServer, Value.NULL);
             }
             return Value.TRUE;
         });

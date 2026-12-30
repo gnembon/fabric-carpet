@@ -153,7 +153,7 @@ public class Scoreboards
                 criterion = ObjectiveCriteria.byName(critetionName).orElse(null);
                 if (criterion == null)
                 {
-                    throw new ThrowStatement(critetionName, Throwables.UNKNOWN_CRITERION);
+                    throw new ThrowStatement(c.scriptServer(), critetionName, Throwables.UNKNOWN_CRITERION);
                 }
             }
 

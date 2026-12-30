@@ -2,6 +2,7 @@ package carpet.script.exception;
 
 import carpet.script.Context;
 import carpet.script.Expression;
+import carpet.script.ScriptServer;
 import carpet.script.Token;
 import carpet.script.external.Carpet;
 import carpet.script.value.FunctionValue;
@@ -38,7 +39,7 @@ public class ExpressionException extends StacklessRuntimeException implements Re
 
     public ExpressionException(Context c, Expression e, Token t, String message, List<FunctionValue> stack)
     {
-        super("Error");
+        super(scriptServerOf(c), "Error");
         this.stack.addAll(stack);
         lazyMessage = () -> makeMessage(c, e, t, message);
         token = t;
@@ -47,11 +48,16 @@ public class ExpressionException extends StacklessRuntimeException implements Re
 
     public ExpressionException(Context c, Expression e, Token t, Supplier<String> messageSupplier, List<FunctionValue> stack)
     {
-        super("Error");
+        super(scriptServerOf(c), "Error");
         this.stack.addAll(stack);
         lazyMessage = () -> makeMessage(c, e, t, messageSupplier.get());
         token = t;
         context = c;
+    }
+
+    private static @Nullable ScriptServer scriptServerOf(@Nullable Context c)
+    {
+        return c == null ? null : c.scriptServer();
     }
 
     private static List<String> makeError(Expression expr, @Nullable Token token, String errmessage)

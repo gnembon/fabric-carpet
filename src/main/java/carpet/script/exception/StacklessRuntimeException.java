@@ -1,29 +1,21 @@
 package carpet.script.exception;
 
-import carpet.script.external.Carpet;
+import carpet.script.ScriptServer;
+
+import org.jspecify.annotations.Nullable;
 
 /**
- * A type of {@link RuntimeException} that doesn't spend time producing and filling a stacktrace
+ * A type of {@link RuntimeException} that doesn't spend time producing and filling a stacktrace,
+ * unless the {@link ScriptServer} it is created for has {@link ScriptServer#debugStackTraces()} enabled
  */
 public abstract class StacklessRuntimeException extends RuntimeException
 {
-    public StacklessRuntimeException()
+    /**
+     * @param scriptServer decides whether the stack trace is captured, it never is when {@code null}
+     */
+    public StacklessRuntimeException(@Nullable ScriptServer scriptServer, @Nullable String message)
     {
-        super();
-    }
-
-    public StacklessRuntimeException(String message)
-    {
-        super(message);
-    }
-
-    @Override
-    public Throwable fillInStackTrace()
-    {
-        if (Carpet.isDebugEnabled())
-        {
-            return super.fillInStackTrace();
-        }
-        return this;
+        // the stack trace has to be decided here, Throwable fills it in before subclass fields are initialized
+        super(message, null, true, scriptServer != null && scriptServer.debugStackTraces());
     }
 }

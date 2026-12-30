@@ -3,6 +3,7 @@ package carpet.script.value;
 import carpet.script.CarpetScriptHost;
 import carpet.script.CarpetScriptServer;
 import carpet.script.Context;
+import carpet.script.ScriptServer;
 import carpet.script.exception.IntegrityException;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.InvalidCallbackException;
@@ -131,7 +132,7 @@ public class ScreenValue extends Value implements TagSerializable
 
     public ScreenValue(ServerPlayer player, String type, Component name, @Nullable FunctionValue callback, Context c)
     {
-        this(player, type.toLowerCase(Locale.ROOT), name, openScreen(player, type, name, callback), c, true);
+        this(player, type.toLowerCase(Locale.ROOT), name, openScreen(c.scriptServer(), player, type, name, callback), c, true);
         setCallback(callback);
     }
 
@@ -164,11 +165,11 @@ public class ScreenValue extends Value implements TagSerializable
         return new ScreenValue(player, type, null, menu, c, false);
     }
 
-    private static AbstractContainerMenu openScreen(ServerPlayer player, String type, Component name, @Nullable FunctionValue callback)
+    private static AbstractContainerMenu openScreen(ScriptServer scriptServer, ServerPlayer player, String type, Component name, @Nullable FunctionValue callback)
     {
         if (callback != null) callback.checkArgs(4);
         ScarpetScreenHandlerFactory factory = screenHandlerFactories.get(type.toLowerCase(Locale.ROOT));
-        if (factory == null) throw new ThrowStatement(type, Throwables.UNKNOWN_SCREEN);
+        if (factory == null) throw new ThrowStatement(scriptServer, type, Throwables.UNKNOWN_SCREEN);
         if (Vanilla.ServerPlayer_isClosingMenu(player))
         {
             throw new InternalExpressionException("Cannot open a screen during a close callback; schedule it instead");

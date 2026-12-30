@@ -514,6 +514,12 @@ public class CarpetScriptServer extends ScriptServer
         return server.getWorldPath(LevelResource.ROOT).resolve("scripts/" + suffix);
     }
 
+    @Override
+    public boolean debugStackTraces()
+    {
+        return Carpet.isDebugEnabled();
+    }
+
     public void onPlayerLoggedOut(ServerPlayer player, Component reason)
     {
         if (PLAYER_DISCONNECTS.isNeeded())

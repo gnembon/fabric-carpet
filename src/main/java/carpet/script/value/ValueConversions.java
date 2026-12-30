@@ -1,5 +1,6 @@
 package carpet.script.value;
 
+import carpet.script.ScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
@@ -195,7 +196,7 @@ public class ValueConversions
                     }
                     if (dim == null)
                     {
-                        throw new ThrowStatement(dimString, Throwables.UNKNOWN_DIMENSION);
+                        throw new ThrowStatement(Vanilla.MinecraftServer_getScriptServer(server), dimString, Throwables.UNKNOWN_DIMENSION);
                     }
                     yield server.getLevel(dim);
                 }
@@ -507,7 +508,7 @@ public class ValueConversions
         );
     }
 
-    public static ItemStack getItemStackFromValue(Value value, boolean withCount, RegistryAccess regs)
+    public static ItemStack getItemStackFromValue(ScriptServer scriptServer, Value value, boolean withCount, RegistryAccess regs)
     {
         if (value.isNull())
         {
@@ -520,7 +521,7 @@ public class ValueConversions
         {
             if (list.length() != 3)
             {
-                throw new ThrowStatement("item definition from list of size " + list.length(), Throwables.UNKNOWN_ITEM);
+                throw new ThrowStatement(scriptServer, "item definition from list of size " + list.length(), Throwables.UNKNOWN_ITEM);
             }
             List<Value> items = list.getItems();
             name = items.get(0).getString();
@@ -538,7 +539,7 @@ public class ValueConversions
         {
             name = value.getString();
         }
-        ItemStack itemInput = NBTSerializableValue.parseItem(name, nbtTag, regs);
+        ItemStack itemInput = NBTSerializableValue.parseItem(scriptServer, name, nbtTag, regs);
         itemInput.setCount(count);
         return itemInput;
     }

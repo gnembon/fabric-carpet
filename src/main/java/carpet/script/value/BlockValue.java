@@ -4,6 +4,7 @@ import carpet.script.CarpetContext;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
+import carpet.script.external.Vanilla;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -91,7 +92,7 @@ public class BlockValue extends Value implements TagSerializable
         catch (CommandSyntaxException ignored)
         {
         }
-        throw new ThrowStatement(str, Throwables.UNKNOWN_BLOCK);
+        throw new ThrowStatement(Vanilla.MinecraftServer_getScriptServer(level.getServer()), str, Throwables.UNKNOWN_BLOCK);
     }
 
     public static BlockPos locateBlockPos(CarpetContext c, int xpos, int ypos, int zpos)

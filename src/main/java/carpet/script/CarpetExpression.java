@@ -100,15 +100,15 @@ public class CarpetExpression
         }
         catch (ExpressionException e)
         {
-            throw new CarpetExpressionException(e.getMessage(), e.stack);
+            throw new CarpetExpressionException(scriptServer, e.getMessage(), e.stack);
         }
         catch (ArithmeticException ae)
         {
-            throw new CarpetExpressionException("Math doesn't compute... " + ae.getMessage(), null);
+            throw new CarpetExpressionException(scriptServer, "Math doesn't compute... " + ae.getMessage(), null);
         }
         catch (StackOverflowError soe)
         {
-            throw new CarpetExpressionException("Your thoughts are too deep", null);
+            throw new CarpetExpressionException(scriptServer, "Your thoughts are too deep", null);
         }
     }
 
@@ -117,7 +117,7 @@ public class CarpetExpression
         CarpetScriptServer scriptServer = (CarpetScriptServer) host.scriptServer();
         if (scriptServer.stopAll)
         {
-            throw new CarpetExpressionException("SCRIPTING PAUSED (unpause with /script resume)", null);
+            throw new CarpetExpressionException(scriptServer, "SCRIPTING PAUSED (unpause with /script resume)", null);
         }
         try
         {
@@ -145,15 +145,15 @@ public class CarpetExpression
         }
         catch (ExpressionException e)
         {
-            throw new CarpetExpressionException(e.getMessage(), e.stack);
+            throw new CarpetExpressionException(scriptServer, e.getMessage(), e.stack);
         }
         catch (ArithmeticException ae)
         {
-            throw new CarpetExpressionException("Math doesn't compute... " + ae.getMessage(), null);
+            throw new CarpetExpressionException(scriptServer, "Math doesn't compute... " + ae.getMessage(), null);
         }
         catch (StackOverflowError soe)
         {
-            throw new CarpetExpressionException("Your thoughts are too deep", null);
+            throw new CarpetExpressionException(scriptServer, "Your thoughts are too deep", null);
         }
     }
 
@@ -181,15 +181,15 @@ public class CarpetExpression
         }
         catch (ExpressionException e)
         {
-            throw new CarpetExpressionException(e.getMessage(), e.stack);
+            throw new CarpetExpressionException(scriptServer, e.getMessage(), e.stack);
         }
         catch (ArithmeticException ae)
         {
-            throw new CarpetExpressionException("Math doesn't compute... " + ae.getMessage(), null);
+            throw new CarpetExpressionException(scriptServer, "Math doesn't compute... " + ae.getMessage(), null);
         }
         catch (StackOverflowError soe)
         {
-            throw new CarpetExpressionException("Your thoughts are too deep", null);
+            throw new CarpetExpressionException(scriptServer, "Your thoughts are too deep", null);
         }
     }
 }

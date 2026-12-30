@@ -370,26 +370,28 @@ public class DataStructures
         });
 
         expression.addUnaryFunction("encode_b64", v -> StringValue.of(Base64.getEncoder().encodeToString(v.getString().getBytes(StandardCharsets.UTF_8))));
-        expression.addUnaryFunction("decode_b64", v -> {
+        expression.addTypedContextFunction("decode_b64", 1, Context.NONE, (c, t, lv) -> {
+            Value v = lv.get(0);
             try
             {
                 return StringValue.of(new String(Base64.getDecoder().decode(v.getString()), StandardCharsets.UTF_8));
             }
             catch (IllegalArgumentException iae)
             {
-                throw new ThrowStatement("Invalid b64 string: " + v.getString(), Throwables.B64_ERROR);
+                throw new ThrowStatement(c.scriptServer(), "Invalid b64 string: " + v.getString(), Throwables.B64_ERROR);
             }
         });
 
         expression.addUnaryFunction("encode_json", v -> StringValue.of(v.toJson().toString()));
-        expression.addUnaryFunction("decode_json", v -> {
+        expression.addTypedContextFunction("decode_json", 1, Context.NONE, (c, t, lv) -> {
+            Value v = lv.get(0);
             try
             {
                 return Auxiliary.GSON.fromJson(v.getString(), Value.class);
             }
             catch (JsonParseException jpe)
             {
-                throw new ThrowStatement("Invalid json string: " + v.getString(), Throwables.JSON_ERROR);
+                throw new ThrowStatement(c.scriptServer(), "Invalid json string: " + v.getString(), Throwables.JSON_ERROR);
             }
         });
     }

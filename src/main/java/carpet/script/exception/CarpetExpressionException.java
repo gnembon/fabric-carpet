@@ -1,5 +1,6 @@
 package carpet.script.exception;
 
+import carpet.script.ScriptServer;
 import carpet.script.external.Carpet;
 import carpet.script.value.FunctionValue;
 
@@ -7,13 +8,15 @@ import java.util.List;
 
 import net.minecraft.commands.CommandSourceStack;
 
+import org.jspecify.annotations.Nullable;
+
 public class CarpetExpressionException extends StacklessRuntimeException implements ResolvedException
 {
     public final List<FunctionValue> stack;
 
-    public CarpetExpressionException(String message, List<FunctionValue> stack)
+    public CarpetExpressionException(@Nullable ScriptServer scriptServer, String message, List<FunctionValue> stack)
     {
-        super(message);
+        super(scriptServer, message);
         this.stack = stack;
     }
 

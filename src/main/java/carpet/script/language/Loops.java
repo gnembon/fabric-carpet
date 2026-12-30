@@ -22,28 +22,28 @@ public class Loops
         // condition and expression will get a bound '_i'
         // returns last successful expression or false
         // while(cond, limit, expr) => ??
-        expression.addImpureFunction("break", lv ->
+        expression.addContextFunction("break", -1, (c, t, lv) ->
         {
             if (lv.isEmpty())
             {
-                throw new BreakStatement(null);
+                throw new BreakStatement(c.scriptServer(), null);
             }
             if (lv.size() == 1)
             {
-                throw new BreakStatement(lv.get(0));
+                throw new BreakStatement(c.scriptServer(), lv.get(0));
             }
             throw new InternalExpressionException("'break' can only be called with zero or one argument");
         });
 
-        expression.addImpureFunction("continue", lv ->
+        expression.addContextFunction("continue", -1, (c, t, lv) ->
         {
             if (lv.isEmpty())
             {
-                throw new ContinueStatement(null);
+                throw new ContinueStatement(c.scriptServer(), null);
             }
             if (lv.size() == 1)
             {
-                throw new ContinueStatement(lv.get(0));
+                throw new ContinueStatement(c.scriptServer(), lv.get(0));
             }
             throw new InternalExpressionException("'continue' can only be called with zero or one argument");
         });

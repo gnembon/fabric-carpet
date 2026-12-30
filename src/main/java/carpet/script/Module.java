@@ -102,7 +102,7 @@ public record Module(String name, String code, boolean library)
         }
         synchronized (FileArgument.writeIOSync)
         {
-            return FileArgument.readTag(dataFile);
+            return FileArgument.readTag(scriptServer, dataFile);
         }
     }
 
@@ -126,7 +126,7 @@ public record Module(String name, String code, boolean library)
         }
         synchronized (FileArgument.writeIOSync)
         {
-            FileArgument.writeTagDisk(globalState, dataFile, false);
+            FileArgument.writeTagDisk(scriptServer, globalState, dataFile, false);
         }
     }
 

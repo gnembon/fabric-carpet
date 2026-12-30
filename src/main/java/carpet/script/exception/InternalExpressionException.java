@@ -2,11 +2,14 @@ package carpet.script.exception;
 
 import carpet.script.Context;
 import carpet.script.Expression;
+import carpet.script.ScriptServer;
 import carpet.script.Token;
 import carpet.script.value.FunctionValue;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /* The internal expression evaluators exception class. */
 public class InternalExpressionException extends StacklessRuntimeException
@@ -15,7 +18,12 @@ public class InternalExpressionException extends StacklessRuntimeException
 
     public InternalExpressionException(String message)
     {
-        super(message);
+        super(null, message);
+    }
+
+    public InternalExpressionException(@Nullable ScriptServer scriptServer, String message)
+    {
+        super(scriptServer, message);
     }
 
     /**

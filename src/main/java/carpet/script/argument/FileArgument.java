@@ -4,6 +4,7 @@ import carpet.script.CarpetScriptServer;
 import carpet.script.Context;
 import carpet.script.Module;
 import carpet.script.ScriptHost;
+import carpet.script.ScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
@@ -237,7 +238,7 @@ public class FileArgument
                 catch (FileSystemNotFoundException | IOException e)
                 {
                     CarpetScriptServer.LOG.warn("Exception when opening zip file", e);
-                    throw new ThrowStatement("Unable to open zip file: " + zipContainer, Throwables.IO_EXCEPTION);
+                    throw new ThrowStatement(host.scriptServer(), "Unable to open zip file: " + zipContainer, Throwables.IO_EXCEPTION);
                 }
             }
             return zfs.getPath(resource + (isFolder ? "/" : type.extension));
@@ -361,7 +362,7 @@ public class FileArgument
         catch (IOException e)
         {
             CarpetScriptServer.LOG.warn("IOException when creating paths", e);
-            throw new ThrowStatement("Unable to create paths for " + file, Throwables.IO_EXCEPTION);
+            throw new ThrowStatement(host.scriptServer(), "Unable to create paths for " + file, Throwables.IO_EXCEPTION);
         }
     }
 
@@ -394,7 +395,7 @@ public class FileArgument
         catch (IOException e)
         {
             CarpetScriptServer.LOG.warn("IOException when appending to text file", e);
-            throw new ThrowStatement("Error when writing to the file: " + e, Throwables.IO_EXCEPTION);
+            throw new ThrowStatement(host.scriptServer(), "Error when writing to the file: " + e, Throwables.IO_EXCEPTION);
         }
         finally
         {
@@ -414,7 +415,7 @@ public class FileArgument
                 {
                     return null;
                 }
-                return readTag(dataFile);
+                return readTag(host.scriptServer(), dataFile);
             }
         }
         finally
@@ -425,7 +426,7 @@ public class FileArgument
 
     //copied private method from net.minecraft.nbt.NbtIo.read()
     // to read non-compound tags - these won't be compressed
-    public static @Nullable Tag readTag(Path path)
+    public static @Nullable Tag readTag(ScriptServer scriptServer, Path path)
     {
         try
         {
@@ -463,13 +464,13 @@ public class FileArgument
                     CarpetScriptServer.LOG.warn("IOException when trying to read nbt file, something may have gone wrong with the fs", e);
                     CarpetScriptServer.LOG.warn("", ioException);
                     CarpetScriptServer.LOG.warn("", secondIO);
-                    throw new ThrowStatement("Not a valid NBT tag in " + path, Throwables.NBT_ERROR);
+                    throw new ThrowStatement(scriptServer, "Not a valid NBT tag in " + path, Throwables.NBT_ERROR);
                 }
             }
         }
         catch (ReportedException e)
         {
-            throw new ThrowStatement("Error when reading NBT file " + path, Throwables.NBT_ERROR);
+            throw new ThrowStatement(scriptServer, "Error when reading NBT file " + path, Throwables.NBT_ERROR);
         }
     }
 
@@ -485,7 +486,7 @@ public class FileArgument
                     return false;
                 }
                 createPaths(dataFile);
-                return writeTagDisk(tag, dataFile, zipContainer != null);
+                return writeTagDisk(host.scriptServer(), tag, dataFile, zipContainer != null);
             }
         }
         finally
@@ -495,7 +496,7 @@ public class FileArgument
     }
 
     //copied private method from net.minecraft.nbt.NbtIo.write() and client method safe_write
-    public static boolean writeTagDisk(Tag tag, Path path, boolean zipped)
+    public static boolean writeTagDisk(ScriptServer scriptServer, Tag tag, Path path, boolean zipped)
     {
         Path original = path;
         try
@@ -532,7 +533,7 @@ public class FileArgument
         catch (IOException e)
         {
             CarpetScriptServer.LOG.warn("IO Exception when writing nbt file", e);
-            throw new ThrowStatement("Unable to write tag to " + original, Throwables.IO_EXCEPTION);
+            throw new ThrowStatement(scriptServer, "Unable to write tag to " + original, Throwables.IO_EXCEPTION);
         }
     }
 
@@ -553,7 +554,7 @@ public class FileArgument
         catch (IOException e)
         {
             CarpetScriptServer.LOG.warn("IOException when removing file", e);
-            throw new ThrowStatement("Error while removing file: " + getDisplayPath(), Throwables.IO_EXCEPTION);
+            throw new ThrowStatement(host.scriptServer(), "Error while removing file: " + getDisplayPath(), Throwables.IO_EXCEPTION);
         }
         finally
         {
@@ -576,7 +577,7 @@ public class FileArgument
                 {
                     return null;
                 }
-                return listFileContent(dataFile);
+                return listFileContent(host.scriptServer(), dataFile);
             }
         }
         finally
@@ -585,7 +586,7 @@ public class FileArgument
         }
     }
 
-    public static List<String> listFileContent(Path filePath)
+    public static List<String> listFileContent(ScriptServer scriptServer, Path filePath)
     {
         try (BufferedReader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8))
         {
@@ -604,7 +605,7 @@ public class FileArgument
         catch (IOException e)
         {
             CarpetScriptServer.LOG.warn("IOException when reading text file", e);
-            throw new ThrowStatement("Failed to read text file " + filePath, Throwables.IO_EXCEPTION);
+            throw new ThrowStatement(scriptServer, "Failed to read text file " + filePath, Throwables.IO_EXCEPTION);
         }
     }
 
@@ -619,7 +620,7 @@ public class FileArgument
                 {
                     return null;
                 }
-                return readJsonContent(dataFile);
+                return readJsonContent(host, dataFile);
             }
         }
         finally
@@ -628,7 +629,7 @@ public class FileArgument
         }
     }
 
-    public static JsonElement readJsonContent(Path filePath)
+    public static JsonElement readJsonContent(ScriptHost host, Path filePath)
     {
         try (BufferedReader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8))
         {
@@ -641,7 +642,7 @@ public class FileArgument
             {
                 exc = e.getCause();
             }
-            throw new ThrowStatement(MapValue.wrap(Map.of(
+            throw new ThrowStatement(host.scriptServer(), MapValue.wrap(Map.of(
                     StringValue.of("error"), StringValue.of(exc.getMessage()),
                     StringValue.of("path"), StringValue.of(filePath.toString())
             )), Throwables.JSON_ERROR);
@@ -649,7 +650,7 @@ public class FileArgument
         catch (IOException e)
         {
             CarpetScriptServer.LOG.warn("IOException when reading JSON file", e);
-            throw new ThrowStatement("Failed to read json file content " + filePath, Throwables.IO_EXCEPTION);
+            throw new ThrowStatement(host.scriptServer(), "Failed to read json file content " + filePath, Throwables.IO_EXCEPTION);
         }
     }
 

@@ -1809,7 +1809,7 @@ public class EntityValue extends Value implements TagSerializable
 
         });
         put("item", (e, v) -> {
-            ItemStack item = ValueConversions.getItemStackFromValue(v, true, e.level().registryAccess());
+            ItemStack item = ValueConversions.getItemStackFromValue(Vanilla.MinecraftServer_getScriptServer(e.level().getServer()), v, true, e.level().registryAccess());
             if (e instanceof ItemEntity itementity)
             {
                 itementity.setItem(item);

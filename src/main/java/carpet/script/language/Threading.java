@@ -125,7 +125,7 @@ public class Threading
                 {
                     exceptionally = lv.get(1).evalValue(c);
                 }
-                throw new ExitStatement(exceptionally);
+                throw new ExitStatement(c.scriptServer(), exceptionally);
             }
             return (cc, tt) -> new NumericValue(time); // pass through for variables
         });

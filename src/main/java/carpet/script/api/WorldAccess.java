@@ -355,7 +355,7 @@ public class WorldAccess
                 if (!"any".equals(poiType))
                 {
                     PoiType type = poiReg.getOptional(InputValidator.identifierOf(poiType))
-                            .orElseThrow(() -> new ThrowStatement(poiType, Throwables.UNKNOWN_POI));
+                            .orElseThrow(() -> new ThrowStatement(c.scriptServer(), poiType, Throwables.UNKNOWN_POI));
                     condition = tt -> tt.value() == type;
                 }
                 if (locator.offset + 2 < lv.size())
@@ -422,7 +422,7 @@ public class WorldAccess
             Identifier resource = InputValidator.identifierOf(poiTypeString);
             Registry<PoiType> poiReg = cc.registry(Registries.POINT_OF_INTEREST_TYPE);
             PoiType type = poiReg.getOptional(resource)
-                    .orElseThrow(() -> new ThrowStatement(poiTypeString, Throwables.UNKNOWN_POI));
+                    .orElseThrow(() -> new ThrowStatement(c.scriptServer(), poiTypeString, Throwables.UNKNOWN_POI));
             Holder<PoiType> holder = poiReg.getOrThrow(ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, resource));
 
             int occupancy = 0;
@@ -890,7 +890,7 @@ public class WorldAccess
                     playerBreak = true;
                     String itemString = val.getString();
                     item = cc.registry(Registries.ITEM).getOptional(InputValidator.identifierOf(itemString))
-                            .orElseThrow(() -> new ThrowStatement(itemString, Throwables.UNKNOWN_ITEM));
+                            .orElseThrow(() -> new ThrowStatement(c.scriptServer(), itemString, Throwables.UNKNOWN_ITEM));
                 }
             }
             CompoundTag tag = null;
@@ -1128,7 +1128,7 @@ public class WorldAccess
             CarpetContext cc = (CarpetContext) c;
             String itemString = lv.get(0).getString();
             Vector3Argument locator = Vector3Argument.findIn(lv, 1);
-            ItemStack stackArg = NBTSerializableValue.parseItem(itemString, cc.registryAccess());
+            ItemStack stackArg = NBTSerializableValue.parseItem(cc.scriptServer(), itemString, cc.registryAccess());
             BlockPos where = BlockPos.containing(locator.vec);
             // Paintings throw an exception if their direction is vertical, therefore we change the default here
             String facing = lv.size() > locator.offset
@@ -1323,7 +1323,7 @@ public class WorldAccess
                 biome = world.registryAccess().lookupOrThrow(Registries.BIOME).getValue(InputValidator.identifierOf(locator.replacement));
                 if (biome == null)
                 {
-                    throw new ThrowStatement(locator.replacement, Throwables.UNKNOWN_BIOME);
+                    throw new ThrowStatement(c.scriptServer(), locator.replacement, Throwables.UNKNOWN_BIOME);
                 }
             }
             else
@@ -1356,7 +1356,7 @@ public class WorldAccess
             String biomeName = lv.get(locator.offset).getString();
             // from locatebiome command code
             Holder<Biome> biome = cc.registry(Registries.BIOME).get(ResourceKey.create(Registries.BIOME, InputValidator.identifierOf(biomeName)))
-                    .orElseThrow(() -> new ThrowStatement(biomeName, Throwables.UNKNOWN_BIOME));
+                    .orElseThrow(() -> new ThrowStatement(c.scriptServer(), biomeName, Throwables.UNKNOWN_BIOME));
             boolean doImmediateUpdate = true;
             if (lv.size() > locator.offset + 1)
             {
@@ -1464,7 +1464,7 @@ public class WorldAccess
                     }
                     if (structure.isEmpty())
                     {
-                        throw new ThrowStatement(reqString, Throwables.UNKNOWN_STRUCTURE);
+                        throw new ThrowStatement(c.scriptServer(), reqString, Throwables.UNKNOWN_STRUCTURE);
                     }
 
                 }
@@ -1557,7 +1557,7 @@ public class WorldAccess
             Structure configuredStructure = FeatureGenerator.resolveConfiguredStructure(structureName, world, pos);
             if (configuredStructure == null)
             {
-                throw new ThrowStatement(structureName, Throwables.UNKNOWN_STRUCTURE);
+                throw new ThrowStatement(c.scriptServer(), structureName, Throwables.UNKNOWN_STRUCTURE);
             }
             // good 'ol pointer
             Value[] result = new Value[]{Value.NULL};

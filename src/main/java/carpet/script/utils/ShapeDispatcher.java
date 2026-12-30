@@ -1,6 +1,7 @@
 package carpet.script.utils;
 
 import carpet.script.CarpetScriptServer;
+import carpet.script.ScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
@@ -189,7 +190,7 @@ public class ShapeDispatcher
         }
     }
 
-    public static ParticleOptions getParticleData(String name, ParseContext context)
+    public static ParticleOptions getParticleData(ScriptServer scriptServer, String name, ParseContext context)
     {
         try
         {
@@ -197,7 +198,7 @@ public class ShapeDispatcher
         }
         catch (IllegalArgumentException e)
         {
-            throw new ThrowStatement(name, Throwables.UNKNOWN_PARTICLE);
+            throw new ThrowStatement(scriptServer, name, Throwables.UNKNOWN_PARTICLE);
         }
     }
 
@@ -1656,7 +1657,7 @@ public class ShapeDispatcher
         @Override
         public Value validate(Map<String, Value> options, MinecraftServer server, Value value)
         {
-            ItemStack item = ValueConversions.getItemStackFromValue(value, true, server.registryAccess());
+            ItemStack item = ValueConversions.getItemStackFromValue(Vanilla.MinecraftServer_getScriptServer(server), value, true, server.registryAccess());
             return new NBTSerializableValue(ItemStack.CODEC.encodeStart(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), item).getOrThrow(s -> new InternalExpressionException("Failed to parse item stack data: " + s)));
         }
 

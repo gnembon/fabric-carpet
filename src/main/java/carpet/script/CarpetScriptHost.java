@@ -784,12 +784,12 @@ public class CarpetScriptHost extends ScriptHost
     {
         if (scriptServer().stopAll)
         {
-            throw new CarpetExpressionException("SCARPET PAUSED (unpause with /script resume)", null);
+            throw new CarpetExpressionException(scriptServer(), "SCARPET PAUSED (unpause with /script resume)", null);
         }
         FunctionValue function = getFunction(call);
         if (function == null)
         {
-            throw new CarpetExpressionException("Couldn't find function '" + call + "' in app '" + this.getVisualName() + "'", null);
+            throw new CarpetExpressionException(scriptServer(), "Couldn't find function '" + call + "' in app '" + this.getVisualName() + "'", null);
         }
         List<LazyValue> argv = new ArrayList<>();
         if (coords != null)
@@ -819,7 +819,7 @@ public class CarpetScriptHost extends ScriptHost
                         argv.add((c, t) -> new NumericValue(finalSign + tok.surface));
                         sign = "";
                     } catch (NumberFormatException exception) {
-                        throw new CarpetExpressionException("Fail: " + sign + tok.surface + " seems like a number but it is" +
+                        throw new CarpetExpressionException(scriptServer(), "Fail: " + sign + tok.surface + " seems like a number but it is" +
                                 " not a number. Use quotes to ensure its a string", null);
                     }
                 }
@@ -829,7 +829,7 @@ public class CarpetScriptHost extends ScriptHost
                         argv.add((c, t) -> new NumericValue(new BigInteger(finalSign + tok.surface.substring(2), 16).doubleValue()));
                         sign = "";
                     } catch (NumberFormatException exception) {
-                        throw new CarpetExpressionException("Fail: " + sign + tok.surface + " seems like a number but it is" +
+                        throw new CarpetExpressionException(scriptServer(), "Fail: " + sign + tok.surface + " seems like a number but it is" +
                                 " not a number. Use quotes to ensure its a string", null);
                     }
                 }
@@ -837,15 +837,15 @@ public class CarpetScriptHost extends ScriptHost
                     if ((tok.surface.equals("-") || tok.surface.equals("-u")) && sign.isEmpty()) {
                         sign = "-";
                     } else {
-                        throw new CarpetExpressionException("Fail: operators, like " + tok.surface + " are not " +
+                        throw new CarpetExpressionException(scriptServer(), "Fail: operators, like " + tok.surface + " are not " +
                                 "allowed in invoke", null);
                     }
                 }
                 case FUNCTION ->
-                        throw new CarpetExpressionException("Fail: passing functions like " + tok.surface + "() to invoke is " +
+                        throw new CarpetExpressionException(scriptServer(), "Fail: passing functions like " + tok.surface + "() to invoke is " +
                                 "not allowed", null);
                 case OPEN_PAREN, COMMA, CLOSE_PAREN, MARKER ->
-                        throw new CarpetExpressionException("Fail: " + tok.surface + " is not allowed in invoke", null);
+                        throw new CarpetExpressionException(scriptServer(), "Fail: " + tok.surface + " is not allowed in invoke", null);
             }
         }
         List<String> args = function.getArguments();
@@ -856,7 +856,7 @@ public class CarpetScriptHost extends ScriptHost
             {
                 error += (i < args.size() ? args.get(i) : "??") + " => " + (i < argv.size() ? argv.get(i).evalValue(null).getString() : "??") + "\n";
             }
-            throw new CarpetExpressionException(error, null);
+            throw new CarpetExpressionException(scriptServer(), error, null);
         }
         try
         {
@@ -871,7 +871,7 @@ public class CarpetScriptHost extends ScriptHost
         }
         catch (ExpressionException e)
         {
-            throw new CarpetExpressionException(e.getMessage(), e.stack);
+            throw new CarpetExpressionException(scriptServer(), e.getMessage(), e.stack);
         }
     }
 
@@ -879,7 +879,7 @@ public class CarpetScriptHost extends ScriptHost
     {
         if (scriptServer().stopAll)
         {
-            throw new CarpetExpressionException("SCARPET PAUSED (unpause with /script resume)", null);
+            throw new CarpetExpressionException(scriptServer(), "SCARPET PAUSED (unpause with /script resume)", null);
         }
 
         List<String> args = function.getArguments();
@@ -890,7 +890,7 @@ public class CarpetScriptHost extends ScriptHost
             {
                 error += (i < args.size() ? args.get(i) : "??") + " => " + (i < argv.size() ? argv.get(i).getString() : "??") + "\n";
             }
-            throw new CarpetExpressionException(error, null);
+            throw new CarpetExpressionException(scriptServer(), error, null);
         }
         try
         {
@@ -904,7 +904,7 @@ public class CarpetScriptHost extends ScriptHost
         }
         catch (ExpressionException e)
         {
-            throw new CarpetExpressionException(e.getMessage(), e.stack);
+            throw new CarpetExpressionException(scriptServer(), e.getMessage(), e.stack);
         }
     }
 
@@ -1219,7 +1219,7 @@ public class CarpetScriptHost extends ScriptHost
     @Override
     public synchronized void handleExpressionException(String message, ExpressionException exc)
     {
-        handleErrorWithStack(message, new CarpetExpressionException(exc.getMessage(), exc.stack));
+        handleErrorWithStack(message, new CarpetExpressionException(scriptServer(), exc.getMessage(), exc.stack));
     }
 
     /**

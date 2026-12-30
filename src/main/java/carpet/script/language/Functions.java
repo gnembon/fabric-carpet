@@ -130,8 +130,8 @@ public class Functions
             return (cc, tt) -> result;
         });
 
-        expression.addImpureFunction("return", lv -> {
-            throw new ReturnStatement(lv.size() == 0 ? Value.NULL : lv.get(0));
+        expression.addContextFunction("return", -1, (c, t, lv) -> {
+            throw new ReturnStatement(c.scriptServer(), lv.size() == 0 ? Value.NULL : lv.get(0));
         });
     }
 }

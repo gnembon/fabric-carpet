@@ -66,7 +66,7 @@ public class Inventories
     public static void apply(Expression expression)
     {
         expression.addContextFunction("stack_limit", 1, (c, t, lv) ->
-                new NumericValue(NBTSerializableValue.parseItem(lv.get(0).getString(), ((CarpetContext) c).registryAccess()).getMaxStackSize()));
+                new NumericValue(NBTSerializableValue.parseItem(c.scriptServer(), lv.get(0).getString(), ((CarpetContext) c).registryAccess()).getMaxStackSize()));
 
         expression.addContextFunction("item_category", -1, (c, t, lv) -> {
             c.host.issueDeprecation("item_category in 1.19.3+");
@@ -95,7 +95,7 @@ public class Inventories
             {
                 return ListValue.wrap(blocks.getTags().map(ValueConversions::of));
             }
-            Item item = NBTSerializableValue.parseItem(lv.get(0).getString(), cc.registryAccess()).getItem();
+            Item item = NBTSerializableValue.parseItem(cc.scriptServer(), lv.get(0).getString(), cc.registryAccess()).getItem();
             if (lv.size() == 1)
             {
                 return ListValue.wrap(blocks.getTags().filter(e -> e.stream().anyMatch(h -> (h.value() == item))).map(ValueConversions::of));
@@ -206,7 +206,7 @@ public class Inventories
             Identifier id = InputValidator.identifierOf(itemStr);
             CarpetContext cc = (CarpetContext) c;
             Registry<Item> registry = cc.registry(Registries.ITEM);
-            Item item = registry.getOptional(id).orElseThrow(() -> new ThrowStatement(itemStr, Throwables.UNKNOWN_ITEM));
+            Item item = registry.getOptional(id).orElseThrow(() -> new ThrowStatement(c.scriptServer(), itemStr, Throwables.UNKNOWN_ITEM));
             ItemStackTemplate itemStackTemplate = item.getCraftingRemainder();
             if (itemStackTemplate == null)
             {
@@ -312,7 +312,7 @@ public class Inventories
                     nbt = new NBTSerializableValue(nbtValue.getString()).getCompoundTag();
                 }
             }
-            ItemStack newitem = NBTSerializableValue.parseItem(lv.get(inventoryLocator.offset() + 2).getString(), nbt, cc.registryAccess());
+            ItemStack newitem = NBTSerializableValue.parseItem(cc.scriptServer(), lv.get(inventoryLocator.offset() + 2).getString(), nbt, cc.registryAccess());
             count.ifPresent(newitem::setCount);
             ItemStack previousStack = inventoryLocator.inventory().getItem(slot);
             inventoryLocator.inventory().setItem(slot, newitem);
@@ -336,7 +336,7 @@ public class Inventories
                 Value secondArg = lv.get(inventoryLocator.offset());
                 if (!secondArg.isNull())
                 {
-                    itemArg = NBTSerializableValue.parseItem(secondArg.getString(), cc.registryAccess());
+                    itemArg = NBTSerializableValue.parseItem(cc.scriptServer(), secondArg.getString(), cc.registryAccess());
                 }
             }
             int startIndex = 0;
@@ -369,7 +369,7 @@ public class Inventories
             {
                 throw new InternalExpressionException("'inventory_remove' requires at least an item to be removed");
             }
-            ItemStack searchItem = NBTSerializableValue.parseItem(lv.get(inventoryLocator.offset()).getString(), cc.registryAccess());
+            ItemStack searchItem = NBTSerializableValue.parseItem(cc.scriptServer(), lv.get(inventoryLocator.offset()).getString(), cc.registryAccess());
             int amount = 1;
             if (lv.size() > inventoryLocator.offset() + 1)
             {

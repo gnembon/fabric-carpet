@@ -1,6 +1,7 @@
 package carpet.script.value;
 
 import carpet.script.CarpetContext;
+import carpet.script.ScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
@@ -337,12 +338,12 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
 
     private static final Map<String, ItemInput> itemCache = new HashMap<>();
 
-    public static ItemStack parseItem(String itemString, RegistryAccess regs)
+    public static ItemStack parseItem(ScriptServer scriptServer, String itemString, RegistryAccess regs)
     {
-        return parseItem(itemString, null, regs);
+        return parseItem(scriptServer, itemString, null, regs);
     }
 
-    public static ItemStack parseItem(String itemString, @Nullable CompoundTag customTag, RegistryAccess regs)
+    public static ItemStack parseItem(ScriptServer scriptServer, String itemString, @Nullable CompoundTag customTag, RegistryAccess regs)
     {
         if (customTag != null) {
             return ItemStack.CODEC.parse(regs.createSerializationContext(NbtOps.INSTANCE), customTag).getOrThrow(s -> new InternalExpressionException("Failed to parse item stack data: " + s));
@@ -366,7 +367,7 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
         }
         catch (CommandSyntaxException e)
         {
-            throw new ThrowStatement(itemString, Throwables.UNKNOWN_ITEM);
+            throw new ThrowStatement(scriptServer, itemString, Throwables.UNKNOWN_ITEM);
         }
     }
 

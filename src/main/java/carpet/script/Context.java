@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 public class Context
 {
     public enum Type
@@ -134,6 +136,13 @@ public class Context
         public ScriptHost.ErrorSnooper getErrorSnooper()
         {
             return optmizerEerrorSnooper;
+        }
+
+        // there is no server while optimizing, exceptions raised then just don't capture stack traces
+        @Override
+        public @Nullable ScriptServer scriptServer()
+        {
+            return null;
         }
 
         public void badProgrammer()

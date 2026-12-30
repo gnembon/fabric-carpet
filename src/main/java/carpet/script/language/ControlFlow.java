@@ -61,18 +61,18 @@ public class ControlFlow
             return (cc, tt) -> Value.NULL;
         });
 
-        expression.addImpureFunction("exit", lv -> {
-            throw new ExitStatement(lv.isEmpty() ? Value.NULL : lv.get(0));
+        expression.addContextFunction("exit", -1, (c, t, lv) -> {
+            throw new ExitStatement(c.scriptServer(), lv.isEmpty() ? Value.NULL : lv.get(0));
         });
 
-        expression.addImpureFunction("throw", lv ->
+        expression.addContextFunction("throw", -1, (c, t, lv) ->
         {
             switch (lv.size())
             {
-                case 0 -> throw new ThrowStatement(Value.NULL, Throwables.USER_DEFINED);
-                case 1 -> throw new ThrowStatement(lv.get(0), Throwables.USER_DEFINED);
-                case 2 -> throw new ThrowStatement(lv.get(1), Throwables.getTypeForException(lv.get(0).getString()));
-                case 3 -> throw new ThrowStatement(lv.get(2), Throwables.getTypeForException(lv.get(1).getString()), lv.get(0).getString());
+                case 0 -> throw new ThrowStatement(c.scriptServer(), Value.NULL, Throwables.USER_DEFINED);
+                case 1 -> throw new ThrowStatement(c.scriptServer(), lv.get(0), Throwables.USER_DEFINED);
+                case 2 -> throw new ThrowStatement(c.scriptServer(), lv.get(1), Throwables.getTypeForException(lv.get(0).getString()));
+                case 3 -> throw new ThrowStatement(c.scriptServer(), lv.get(2), Throwables.getTypeForException(lv.get(1).getString()), lv.get(0).getString());
                 default -> throw new InternalExpressionException("throw() can't accept more than 3 parameters");
             }
         });
