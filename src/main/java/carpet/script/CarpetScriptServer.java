@@ -555,6 +555,7 @@ public class CarpetScriptServer extends ScriptServer
         if (bootstrapDone) return;
         bootstrapDone = true;
         ExpressionException.prepareForDoom(); // see fc-#1172
+        Carpet.Messenger_compose("foo bar"); // same for the chat formatting used to report errors
         // Language
         AnnotationParser.parseFunctionClass(Arithmetic.class);
         AnnotationParser.parseFunctionClass(ControlFlow.class);

@@ -4,7 +4,6 @@ import carpet.script.Context;
 import carpet.script.Expression;
 import carpet.script.ScriptServer;
 import carpet.script.Token;
-import carpet.script.external.Carpet;
 import carpet.script.value.FunctionValue;
 
 import org.jspecify.annotations.Nullable;
@@ -22,9 +21,12 @@ public class ExpressionException extends StacklessRuntimeException implements Re
     private final Supplier<String> lazyMessage;
     private String cachedMessage = null;
 
+    /**
+     * Loads and initializes this class ahead of time. Meant to be called on startup, so that a first error raised
+     * deep in a stack overflow doesn't fail the initialization of this class for good, see fabric-carpet#1172
+     */
     public static void prepareForDoom()
     {
-        Carpet.Messenger_compose("foo bar");
     }
 
     public ExpressionException(Context c, Expression e, String message)
