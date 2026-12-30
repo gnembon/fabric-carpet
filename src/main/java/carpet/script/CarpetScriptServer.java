@@ -6,18 +6,12 @@ import carpet.script.api.BlockIterators;
 import carpet.script.api.Entities;
 import carpet.script.api.Inventories;
 import carpet.script.api.Scoreboards;
+import carpet.script.api.Threading;
 import carpet.script.api.WorldAccess;
 import carpet.script.exception.ExpressionException;
 import carpet.script.exception.LoadException;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
-import carpet.script.language.Arithmetic;
-import carpet.script.language.ControlFlow;
-import carpet.script.language.DataStructures;
-import carpet.script.language.Functions;
-import carpet.script.language.Loops;
-import carpet.script.language.Sys;
-import carpet.script.language.Threading;
 import carpet.script.utils.AppStoreManager;
 import carpet.script.value.FunctionValue;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -556,22 +550,14 @@ public class CarpetScriptServer extends ScriptServer
         bootstrapDone = true;
         ExpressionException.prepareForDoom(); // see fc-#1172
         Carpet.Messenger_compose("foo bar"); // same for the chat formatting used to report errors
-        // Language
-        AnnotationParser.parseFunctionClass(Arithmetic.class);
-        AnnotationParser.parseFunctionClass(ControlFlow.class);
-        AnnotationParser.parseFunctionClass(DataStructures.class);
-        AnnotationParser.parseFunctionClass(Functions.class);
-        AnnotationParser.parseFunctionClass(Loops.class);
-        AnnotationParser.parseFunctionClass(Sys.class);
-        AnnotationParser.parseFunctionClass(Threading.class);
 
-        // API
+        // only API part for now. once Pure scarpet needs / wants annotations, we will take care of splitting deps so it can be applied independently from Minecraft
         AnnotationParser.parseFunctionClass(Auxiliary.class);
         AnnotationParser.parseFunctionClass(BlockIterators.class);
         AnnotationParser.parseFunctionClass(Entities.class);
         AnnotationParser.parseFunctionClass(Inventories.class);
         AnnotationParser.parseFunctionClass(Scoreboards.class);
-        AnnotationParser.parseFunctionClass(carpet.script.language.Threading.class);
+        AnnotationParser.parseFunctionClass(Threading.class);
         AnnotationParser.parseFunctionClass(WorldAccess.class);
     }
 }
