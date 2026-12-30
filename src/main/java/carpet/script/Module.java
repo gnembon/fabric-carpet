@@ -9,9 +9,6 @@ import java.util.Objects;
 
 import org.apache.commons.io.IOUtils;
 
-import carpet.script.argument.FileArgument;
-import net.minecraft.nbt.Tag;
-
 public record Module(String name, String code, boolean library)
 {
     public Module
@@ -91,47 +88,5 @@ public record Module(String name, String code, boolean library)
         {
             throw new IllegalArgumentException("Failed to load bundled module", e);
         }
-    }
-
-    public static Tag getData(Module module, ScriptServer scriptServer)
-    {
-        Path dataFile = resolveResource(module, scriptServer);
-        if (dataFile == null || !Files.exists(dataFile) || !Files.isRegularFile(dataFile))
-        {
-            return null;
-        }
-        synchronized (FileArgument.writeIOSync)
-        {
-            return FileArgument.readTag(scriptServer, dataFile);
-        }
-    }
-
-    public static void saveData(Module module, Tag globalState, ScriptServer scriptServer)
-    {
-        Path dataFile = resolveResource(module, scriptServer);
-        if (dataFile == null)
-        {
-            return;
-        }
-        if (!Files.exists(dataFile.getParent()))
-        {
-            try
-            {
-                Files.createDirectories(dataFile.getParent());
-            }
-            catch (IOException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        }
-        synchronized (FileArgument.writeIOSync)
-        {
-            FileArgument.writeTagDisk(scriptServer, globalState, dataFile, false);
-        }
-    }
-
-    private static Path resolveResource(Module module, ScriptServer scriptServer)
-    {
-        return module == null ? null : scriptServer.resolveResource(module.name() + ".data.nbt");
     }
 }

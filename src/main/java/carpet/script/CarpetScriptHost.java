@@ -47,7 +47,9 @@ import net.minecraft.world.entity.EntityTypes;
 import org.apache.commons.lang3.tuple.Pair;
 
 import org.jspecify.annotations.Nullable;
+import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -998,12 +1000,44 @@ public class CarpetScriptHost extends ScriptHost
 
     private void dumpState()
     {
-        Module.saveData(main, globalState, this.scriptServer());
+        Path dataFile = appDataFile();
+        if (dataFile == null)
+        {
+            return;
+        }
+        if (!Files.exists(dataFile.getParent()))
+        {
+            try
+            {
+                Files.createDirectories(dataFile.getParent());
+            }
+            catch (IOException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        }
+        synchronized (FileArgument.writeIOSync)
+        {
+            FileArgument.writeTagDisk(scriptServer(), globalState, dataFile, false);
+        }
     }
 
-    private Tag loadState()
+    private @Nullable Tag loadState()
     {
-        return Module.getData(main, this.scriptServer());
+        Path dataFile = appDataFile();
+        if (dataFile == null || !Files.exists(dataFile) || !Files.isRegularFile(dataFile))
+        {
+            return null;
+        }
+        synchronized (FileArgument.writeIOSync)
+        {
+            return FileArgument.readTag(scriptServer(), dataFile);
+        }
+    }
+
+    private @Nullable Path appDataFile()
+    {
+        return main == null ? null : scriptServer().resolveResource(main.name() + ".data.nbt");
     }
 
     public Tag readFileTag(FileArgument fdesc)
