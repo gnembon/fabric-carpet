@@ -110,12 +110,20 @@ tasks.register('installScarpetStandalone', Sync) {
 	into layout.buildDirectory.dir('install/scarpet-standalone')
 }
 
+// The tests write files next to the scripts, like apps do in a world's scripts folder, so they run on a fresh copy
+tasks.register('prepareTestScarpetStandalone', Sync) {
+	from 'src/main/resources/assets/carpet/scripts'
+	include 'tests*.sc', 'tests*.scl'
+	into layout.buildDirectory.dir('scarpetStandaloneTests')
+}
+
 tasks.register('testScarpetStandalone', JavaExec) {
 	group = 'verification'
 	description = 'Runs the scarpet tests that don\'t need Minecraft with the standalone scarpet interpreter'
+	dependsOn 'prepareTestScarpetStandalone'
 	classpath = sourceSets.scarpetStandalone.runtimeClasspath
 	mainClass = scarpetMain
-	args '-q', file('src/main/resources/assets/carpet/scripts/tests.sc').absolutePath, '--invoke', 'run_vanilla_tests'
+	args '-q', layout.buildDirectory.file('scarpetStandaloneTests/tests.sc').get().asFile.absolutePath, '--invoke', 'run_vanilla_tests'
 }
 
 tasks.named('check') {

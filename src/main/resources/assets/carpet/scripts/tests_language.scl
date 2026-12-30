@@ -331,6 +331,49 @@ language_tests() -> [
         try((decode_json(bad); false), 'json_error', true) &&
             try((decode_json(bad); false), 'io_exception', true)
     )],
+    ['file text write, append, read and delete', _() -> (
+        delete_file('scarpet_suite_text', 'text');
+        written = write_file('scarpet_suite_text', 'text', ['first', 'second']) &&
+            write_file('scarpet_suite_text', 'text', 'third');
+        lines = read_file('scarpet_suite_text', 'text');
+        listed = first(list_files('', 'text'), _ == 'scarpet_suite_text') == 'scarpet_suite_text';
+        deleted = delete_file('scarpet_suite_text', 'text');
+        written && lines == ['first', 'second', 'third'] && listed && deleted &&
+            read_file('scarpet_suite_text', 'text') == null
+    )],
+    ['file raw write and read', _() -> (
+        delete_file('scarpet_suite_raw', 'raw');
+        written = write_file('scarpet_suite_raw', 'raw', 'first\nsecond\n');
+        lines = read_file('scarpet_suite_raw', 'raw');
+        deleted = delete_file('scarpet_suite_raw', 'raw');
+        written && lines == ['first', 'second'] && deleted
+    )],
+    ['file JSON round trip', _() -> (
+        delete_file('scarpet_suite_json', 'json');
+        written = write_file('scarpet_suite_json', 'json', {'k' -> [1, 2], 'v' -> true});
+        content = read_file('scarpet_suite_json', 'json');
+        deleted = delete_file('scarpet_suite_json', 'json');
+        written && content == {'k' -> [1, 2], 'v' -> true} && deleted
+    )],
+    ['file ZIP resource round trip', _() -> (
+        written = write_file('scarpet_suite.zip/entry', 'text', 'inside zip');
+        content = read_file('scarpet_suite.zip/entry', 'text');
+        deleted = delete_file('scarpet_suite.zip/entry', 'text');
+        written && content == ['inside zip'] && deleted
+    )],
+    ['file shared resource round trip', _() -> (
+        delete_file('scarpet_suite_shared', 'shared_text');
+        written = write_file('scarpet_suite_shared', 'shared_text', 'shared entry');
+        content = read_file('scarpet_suite_shared', 'shared_text');
+        deleted = delete_file('scarpet_suite_shared', 'shared_text');
+        written && content == ['shared entry'] && deleted
+    )],
+    ['list_files folder', _() -> (
+        write_file('scarpet_suite_folder/entry', 'text', 'entry');
+        folders = list_files('', 'folder');
+        deleted = delete_file('scarpet_suite_folder/entry', 'text');
+        first(folders, _ == 'scarpet_suite_folder') == 'scarpet_suite_folder' && deleted
+    )],
     ['monotonic and Unix clocks', _() -> (
         before = time();
         after = time();

@@ -4,6 +4,7 @@ import carpet.helpers.CommandSourceRequirement;
 import carpet.utils.CommandHelper;
 import carpet.script.api.Auxiliary;
 import carpet.script.argument.FileArgument;
+import carpet.script.argument.NbtFiles;
 import carpet.script.argument.FunctionArgument;
 import carpet.script.command.CommandArgument;
 import carpet.script.command.CommandToken;
@@ -21,12 +22,12 @@ import carpet.script.value.EntityValue;
 import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
 import carpet.script.value.MapValue;
+import carpet.script.value.NBTSerializableValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.ScreenValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 
-import com.google.gson.JsonElement;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -65,7 +66,6 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static java.lang.Math.max;
 import static net.minecraft.commands.Commands.argument;
@@ -947,7 +947,7 @@ public class CarpetScriptHost extends ScriptHost
         }
         synchronized (FileArgument.writeIOSync)
         {
-            FileArgument.writeTagDisk(scriptServer(), globalState, dataFile, false);
+            NbtFiles.writeTagDisk(scriptServer(), globalState, dataFile, false);
         }
     }
 
@@ -960,7 +960,7 @@ public class CarpetScriptHost extends ScriptHost
         }
         synchronized (FileArgument.writeIOSync)
         {
-            return FileArgument.readTag(scriptServer(), dataFile);
+            return NbtFiles.readTag(scriptServer(), dataFile);
         }
     }
 
@@ -977,7 +977,7 @@ public class CarpetScriptHost extends ScriptHost
         }
         if (fdesc.resource != null)
         {
-            return fdesc.getNbtData(main);
+            return NbtFiles.read(scriptServer(), fdesc, main);
         }
         if (parent == null)
         {
@@ -995,7 +995,7 @@ public class CarpetScriptHost extends ScriptHost
 
         if (fdesc.resource != null)
         {
-            return fdesc.saveNbtData(main, tag);
+            return NbtFiles.write(scriptServer(), fdesc, main, tag);
         }
 
         CarpetScriptHost responsibleHost = (parent != null) ? (CarpetScriptHost) parent : this;
@@ -1008,29 +1008,20 @@ public class CarpetScriptHost extends ScriptHost
         return true;
     }
 
-    public boolean removeResourceFile(FileArgument fdesc)
+    @Override
+    public Value readNbtFile(FileArgument fdesc)
     {
-        return (!isDefaultApp() || fdesc.isShared) && fdesc.dropExistingFile(main); //
+        Tag state = readFileTag(fdesc);
+        return state == null ? Value.NULL : new NBTSerializableValue(state);
     }
 
-    public boolean appendLogFile(FileArgument fdesc, List<String> data)
+    @Override
+    public boolean writeNbtFile(FileArgument fdesc, Value value)
     {
-        return (!isDefaultApp() || fdesc.isShared) && fdesc.appendToTextFile(main, data); // if belongs to an app, cannot be default host.
-    }
-
-    public List<String> readTextResource(FileArgument fdesc)
-    {
-        return isDefaultApp() && !fdesc.isShared ? null : fdesc.listFile(main);
-    }
-
-    public JsonElement readJsonFile(FileArgument fdesc)
-    {
-        return isDefaultApp() && !fdesc.isShared ? null : fdesc.readJsonFile(main);
-    }
-
-    public Stream<String> listFolder(FileArgument fdesc)
-    {
-        return isDefaultApp() && !fdesc.isShared ? null : fdesc.listFolder(main);
+        NBTSerializableValue tagValue = (value instanceof final NBTSerializableValue nbtsv)
+                ? nbtsv
+                : new NBTSerializableValue(value.getString());
+        return writeTagFile(tagValue.getTag(), fdesc);
     }
 
     public boolean applyActionForResource(String path, boolean shared, Consumer<Path> action)

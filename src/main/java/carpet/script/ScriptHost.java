@@ -1,5 +1,6 @@
 package carpet.script;
 
+import carpet.script.argument.FileArgument;
 import carpet.script.exception.ExitStatement;
 import carpet.script.exception.ExpressionException;
 import carpet.script.exception.IntegrityException;
@@ -8,6 +9,7 @@ import carpet.script.value.FunctionValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
+import com.google.gson.JsonElement;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.apache.commons.lang3.tuple.Pair;
@@ -69,6 +71,53 @@ public class ScriptHost
     public Path resolveScriptFile(String suffix)
     {
         return scriptServer.resolveResource(suffix);
+    }
+
+    // Files of the file functions, see FileArgument. The default app, without a module, can only use shared ones.
+
+    public boolean removeResourceFile(FileArgument fdesc)
+    {
+        return (!isDefaultApp() || fdesc.isShared) && fdesc.dropExistingFile(main);
+    }
+
+    public boolean appendLogFile(FileArgument fdesc, List<String> data)
+    {
+        return (!isDefaultApp() || fdesc.isShared) && fdesc.appendToTextFile(main, data);
+    }
+
+    public @Nullable List<String> readTextResource(FileArgument fdesc)
+    {
+        return isDefaultApp() && !fdesc.isShared ? null : fdesc.listFile(main);
+    }
+
+    public @Nullable JsonElement readJsonFile(FileArgument fdesc)
+    {
+        return isDefaultApp() && !fdesc.isShared ? null : fdesc.readJsonFile(main);
+    }
+
+    public @Nullable Stream<String> listFolder(FileArgument fdesc)
+    {
+        return isDefaultApp() && !fdesc.isShared ? null : fdesc.listFolder(main);
+    }
+
+    /**
+     * Reads an {@code nbt} file. NBT is Minecraft's format, so outside of the game this fails.
+     *
+     * @return the tag in the file, or {@code null} if there's no such file
+     */
+    public Value readNbtFile(FileArgument fdesc)
+    {
+        throw new InternalExpressionException("'nbt' files can only be used in Minecraft");
+    }
+
+    /**
+     * Writes a value to an {@code nbt} file. NBT is Minecraft's format, so outside of the game this fails.
+     *
+     * @return whether the file could be written
+     */
+    public boolean writeNbtFile(FileArgument fdesc, Value value)
+    {
+        throw new InternalExpressionException("'nbt' files can only be used in Minecraft");
     }
 
     public boolean canSynchronouslyExecute()

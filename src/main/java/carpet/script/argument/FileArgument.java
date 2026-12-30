@@ -1,6 +1,5 @@
 package carpet.script.argument;
 
-import carpet.script.CarpetScriptServer;
 import carpet.script.Context;
 import carpet.script.Module;
 import carpet.script.ScriptHost;
@@ -14,21 +13,12 @@ import carpet.script.value.Value;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import net.minecraft.ReportedException;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagTypes;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.tuple.Pair;
 
 import org.jspecify.annotations.Nullable;
-import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
@@ -47,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -237,7 +228,7 @@ public class FileArgument
                 }
                 catch (FileSystemNotFoundException | IOException e)
                 {
-                    CarpetScriptServer.LOG.warn("Exception when opening zip file", e);
+                    ScriptServer.LOG.warn("Exception when opening zip file", e);
                     throw new ThrowStatement(host.scriptServer(), "Unable to open zip file: " + zipContainer, Throwables.IO_EXCEPTION);
                 }
             }
@@ -361,7 +352,7 @@ public class FileArgument
         }
         catch (IOException e)
         {
-            CarpetScriptServer.LOG.warn("IOException when creating paths", e);
+            ScriptServer.LOG.warn("IOException when creating paths", e);
             throw new ThrowStatement(host.scriptServer(), "Unable to create paths for " + file, Throwables.IO_EXCEPTION);
         }
     }
@@ -394,7 +385,7 @@ public class FileArgument
         }
         catch (IOException e)
         {
-            CarpetScriptServer.LOG.warn("IOException when appending to text file", e);
+            ScriptServer.LOG.warn("IOException when appending to text file", e);
             throw new ThrowStatement(host.scriptServer(), "Error when writing to the file: " + e, Throwables.IO_EXCEPTION);
         }
         finally
@@ -402,139 +393,6 @@ public class FileArgument
             close();
         }
         return true;
-    }
-
-    public @Nullable Tag getNbtData(Module module) // aka getData
-    {
-        try
-        {
-            synchronized (writeIOSync)
-            {
-                Path dataFile = toPath(module);
-                if (dataFile == null || !Files.exists(dataFile))
-                {
-                    return null;
-                }
-                return readTag(host.scriptServer(), dataFile);
-            }
-        }
-        finally
-        {
-            close();
-        }
-    }
-
-    //copied private method from net.minecraft.nbt.NbtIo.read()
-    // to read non-compound tags - these won't be compressed
-    public static @Nullable Tag readTag(ScriptServer scriptServer, Path path)
-    {
-        try
-        {
-            return NbtIo.readCompressed(Files.newInputStream(path), NbtAccounter.unlimitedHeap());
-        }
-        catch (IOException e)
-        {
-            // Copy of NbtIo.read(File) because that's now client-side only
-            if (!Files.exists(path))
-            {
-                return null;
-            }
-            try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(path))))
-            {
-                return NbtIo.read(in);
-            }
-            catch (IOException ioException)
-            {
-                // not compressed compound tag neither uncompressed compound tag - trying any type of a tag
-                try (DataInputStream dataInputStream = new DataInputStream(new BufferedInputStream(Files.newInputStream(path))))
-                {
-                    byte b = dataInputStream.readByte();
-                    if (b == 0)
-                    {
-                        return null;
-                    }
-                    else
-                    {
-                        dataInputStream.readUTF();
-                        return TagTypes.getType(b).load(dataInputStream, NbtAccounter.unlimitedHeap());
-                    }
-                }
-                catch (IOException secondIO)
-                {
-                    CarpetScriptServer.LOG.warn("IOException when trying to read nbt file, something may have gone wrong with the fs", e);
-                    CarpetScriptServer.LOG.warn("", ioException);
-                    CarpetScriptServer.LOG.warn("", secondIO);
-                    throw new ThrowStatement(scriptServer, "Not a valid NBT tag in " + path, Throwables.NBT_ERROR);
-                }
-            }
-        }
-        catch (ReportedException e)
-        {
-            throw new ThrowStatement(scriptServer, "Error when reading NBT file " + path, Throwables.NBT_ERROR);
-        }
-    }
-
-    public boolean saveNbtData(Module module, Tag tag) // aka saveData
-    {
-        try
-        {
-            synchronized (writeIOSync)
-            {
-                Path dataFile = toPath(module);
-                if (dataFile == null)
-                {
-                    return false;
-                }
-                createPaths(dataFile);
-                return writeTagDisk(host.scriptServer(), tag, dataFile, zipContainer != null);
-            }
-        }
-        finally
-        {
-            close();
-        }
-    }
-
-    //copied private method from net.minecraft.nbt.NbtIo.write() and client method safe_write
-    public static boolean writeTagDisk(ScriptServer scriptServer, Tag tag, Path path, boolean zipped)
-    {
-        Path original = path;
-        try
-        {
-            if (!zipped)
-            {
-                path = path.getParent().resolve(path.getFileName() + "_tmp");
-                Files.deleteIfExists(path);
-            }
-
-            if (tag instanceof final CompoundTag cTag)
-            {
-                NbtIo.writeCompressed(cTag, Files.newOutputStream(path));
-            }
-            else
-            {
-                try (DataOutputStream dataOutputStream = new DataOutputStream(Files.newOutputStream(path)))
-                {
-                    dataOutputStream.writeByte(tag.getId());
-                    if (tag.getId() != 0)
-                    {
-                        dataOutputStream.writeUTF("");
-                        tag.write(dataOutputStream);
-                    }
-                }
-            }
-            if (!zipped)
-            {
-                Files.deleteIfExists(original);
-                Files.move(path, original);
-            }
-            return true;
-        }
-        catch (IOException e)
-        {
-            CarpetScriptServer.LOG.warn("IO Exception when writing nbt file", e);
-            throw new ThrowStatement(scriptServer, "Unable to write tag to " + original, Throwables.IO_EXCEPTION);
-        }
     }
 
     public boolean dropExistingFile(Module module)
@@ -553,8 +411,33 @@ public class FileArgument
         }
         catch (IOException e)
         {
-            CarpetScriptServer.LOG.warn("IOException when removing file", e);
+            ScriptServer.LOG.warn("IOException when removing file", e);
             throw new ThrowStatement(host.scriptServer(), "Error while removing file: " + getDisplayPath(), Throwables.IO_EXCEPTION);
+        }
+        finally
+        {
+            close();
+        }
+    }
+
+    /**
+     * Reads the file, if there is one, while no other file operation runs
+     *
+     * @return what {@code reader} read from the file, or {@code null} if there's no such file
+     */
+    public <T> @Nullable T readIfExists(@Nullable Module module, Function<Path, T> reader)
+    {
+        try
+        {
+            synchronized (writeIOSync)
+            {
+                Path dataFile = toPath(module);
+                if (dataFile == null || !Files.exists(dataFile))
+                {
+                    return null;
+                }
+                return reader.apply(dataFile);
+            }
         }
         finally
         {
@@ -564,26 +447,7 @@ public class FileArgument
 
     public @Nullable List<String> listFile(Module module)
     {
-        try
-        {
-            synchronized (writeIOSync)
-            {
-                Path dataFile = toPath(module);
-                if (dataFile == null)
-                {
-                    return null;
-                }
-                if (!Files.exists(dataFile))
-                {
-                    return null;
-                }
-                return listFileContent(host.scriptServer(), dataFile);
-            }
-        }
-        finally
-        {
-            close();
-        }
+        return readIfExists(module, path -> listFileContent(host.scriptServer(), path));
     }
 
     public static List<String> listFileContent(ScriptServer scriptServer, Path filePath)
@@ -604,29 +468,14 @@ public class FileArgument
         }
         catch (IOException e)
         {
-            CarpetScriptServer.LOG.warn("IOException when reading text file", e);
+            ScriptServer.LOG.warn("IOException when reading text file", e);
             throw new ThrowStatement(scriptServer, "Failed to read text file " + filePath, Throwables.IO_EXCEPTION);
         }
     }
 
     public @Nullable JsonElement readJsonFile(Module module)
     {
-        try
-        {
-            synchronized (writeIOSync)
-            {
-                Path dataFile = toPath(module);
-                if (dataFile == null || !Files.exists(dataFile))
-                {
-                    return null;
-                }
-                return readJsonContent(host, dataFile);
-            }
-        }
-        finally
-        {
-            close();
-        }
+        return readIfExists(module, path -> readJsonContent(host, path));
     }
 
     public static JsonElement readJsonContent(ScriptHost host, Path filePath)
@@ -649,7 +498,7 @@ public class FileArgument
         }
         catch (IOException e)
         {
-            CarpetScriptServer.LOG.warn("IOException when reading JSON file", e);
+            ScriptServer.LOG.warn("IOException when reading JSON file", e);
             throw new ThrowStatement(host.scriptServer(), "Failed to read json file content " + filePath, Throwables.IO_EXCEPTION);
         }
     }

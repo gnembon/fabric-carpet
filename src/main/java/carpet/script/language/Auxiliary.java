@@ -2,10 +2,20 @@ package carpet.script.language;
 
 import carpet.script.Expression;
 import carpet.script.ScriptServer;
+import carpet.script.argument.FileArgument;
 import carpet.script.exception.InternalExpressionException;
+import carpet.script.utils.ScarpetJsonDeserializer;
+import carpet.script.value.BooleanValue;
+import carpet.script.value.ListValue;
+import carpet.script.value.StringValue;
 import carpet.script.value.Value;
+import com.google.gson.JsonElement;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 /**
  * Auxiliary functions that work the same wherever scarpet runs, in game or not
@@ -43,6 +53,84 @@ public class Auxiliary
             }
 
             return res; // pass through for variables
+        });
+
+        // nbt files hold data of Minecraft, so the host takes care of them, and outside of the game it can't
+        expression.addContextFunction("list_files", 2, (c, t, lv) ->
+        {
+            FileArgument fdesc = FileArgument.from(c, lv, true, FileArgument.Reason.READ);
+            Stream<String> files = c.host.listFolder(fdesc);
+            return files == null ? Value.NULL : ListValue.wrap(files.map(StringValue::of));
+        });
+
+        expression.addContextFunction("read_file", 2, (c, t, lv) ->
+        {
+            FileArgument fdesc = FileArgument.from(c, lv, false, FileArgument.Reason.READ);
+            if (fdesc.type == FileArgument.Type.NBT)
+            {
+                return c.host.readNbtFile(fdesc);
+            }
+            else if (fdesc.type == FileArgument.Type.JSON)
+            {
+                JsonElement json;
+                json = c.host.readJsonFile(fdesc);
+                Value parsedJson = ScarpetJsonDeserializer.GSON.fromJson(json, Value.class);
+                return parsedJson == null ? Value.NULL : parsedJson;
+            }
+            else
+            {
+                List<String> content = c.host.readTextResource(fdesc);
+                return content == null ? Value.NULL : ListValue.wrap(content.stream().map(StringValue::new));
+            }
+        });
+
+        expression.addContextFunction("delete_file", 2, (c, t, lv) ->
+                BooleanValue.of(c.host.removeResourceFile(FileArgument.from(c, lv, false, FileArgument.Reason.DELETE))));
+
+        expression.addContextFunction("write_file", -1, (c, t, lv) -> {
+            if (lv.size() < 3)
+            {
+                throw new InternalExpressionException("'write_file' requires three or more arguments");
+            }
+            FileArgument fdesc = FileArgument.from(c, lv, false, FileArgument.Reason.CREATE);
+
+            boolean success;
+            if (fdesc.type == FileArgument.Type.NBT)
+            {
+                success = c.host.writeNbtFile(fdesc, lv.get(2));
+            }
+            else if (fdesc.type == FileArgument.Type.JSON)
+            {
+                List<String> data = Collections.singletonList(ScarpetJsonDeserializer.GSON.toJson(lv.get(2).toJson()));
+                c.host.removeResourceFile(fdesc);
+                success = c.host.appendLogFile(fdesc, data);
+            }
+            else
+            {
+                List<String> data = new ArrayList<>();
+                if (lv.size() == 3)
+                {
+                    Value val = lv.get(2);
+                    if (val instanceof final ListValue list)
+                    {
+                        List<Value> lval = list.getItems();
+                        lval.forEach(v -> data.add(v.getString()));
+                    }
+                    else
+                    {
+                        data.add(val.getString());
+                    }
+                }
+                else
+                {
+                    for (int i = 2; i < lv.size(); i++)
+                    {
+                        data.add(lv.get(i).getString());
+                    }
+                }
+                success = c.host.appendLogFile(fdesc, data);
+            }
+            return BooleanValue.of(success);
         });
     }
 }
