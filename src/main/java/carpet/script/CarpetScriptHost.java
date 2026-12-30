@@ -574,7 +574,7 @@ public class CarpetScriptHost extends ScriptHost
                     command = addPathToCommand(
                             command,
                             CommandToken.parseSpec(CommandToken.specFromSignature(functionValue), this),
-                            FunctionArgument.fromCommandSpec(this, functionValue)
+                            CommandArgument.functionFromSpec(this, functionValue)
                     );
                 }
                 catch (CommandSyntaxException e)
@@ -629,7 +629,7 @@ public class CarpetScriptHost extends ScriptHost
         for (Map.Entry<Value, Value> commandsData : map.getMap().entrySet().stream().sorted(Entry.comparingByKey()).toList())
         {
             List<CommandToken> elements = CommandToken.parseSpec(commandsData.getKey().getString(), this);
-            FunctionArgument funSpec = FunctionArgument.fromCommandSpec(this, commandsData.getValue());
+            FunctionArgument funSpec = CommandArgument.functionFromSpec(this, commandsData.getValue());
             commandEntries.add(Pair.of(elements, funSpec));
         }
         commandEntries.sort(new ListComparator<>());

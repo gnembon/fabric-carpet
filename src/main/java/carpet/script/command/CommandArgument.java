@@ -2,6 +2,7 @@ package carpet.script.command;
 
 import carpet.script.CarpetScriptHost;
 import carpet.script.CarpetScriptServer;
+import carpet.script.ScriptHost;
 import carpet.script.argument.FunctionArgument;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
@@ -9,6 +10,7 @@ import carpet.script.value.BlockValue;
 import carpet.script.value.BooleanValue;
 import carpet.script.value.EntityValue;
 import carpet.script.value.FormattedTextValue;
+import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
 import carpet.script.value.MapValue;
 import carpet.script.value.NBTSerializableValue;
@@ -119,6 +121,43 @@ public abstract class CommandArgument
     public static CommandSyntaxException error(String text)
     {
         return new SimpleCommandExceptionType(Component.literal(text)).create();
+    }
+
+    /**
+     * Resolves a function spec from an app's config, either a function (or its name) or a list of it followed by extra arguments
+     */
+    public static FunctionArgument functionFromSpec(ScriptHost host, Value funSpec) throws CommandSyntaxException
+    {
+        FunctionValue function;
+        List<Value> args = Collections.emptyList();
+        if (!(funSpec instanceof ListValue))
+        {
+            funSpec = ListValue.of(funSpec);
+        }
+        List<Value> params = ((ListValue) funSpec).getItems();
+        if (params.isEmpty())
+        {
+            throw error("Function has empty spec");
+        }
+        Value first = params.get(0);
+        if (first instanceof final FunctionValue functionValue)
+        {
+            function = functionValue;
+        }
+        else
+        {
+            String name = first.getString();
+            function = host.getFunction(name);
+            if (function == null)
+            {
+                throw error("Function " + name + " is not defined yet");
+            }
+        }
+        if (params.size() > 1)
+        {
+            args = params.subList(1, params.size());
+        }
+        return new FunctionArgument(function, 0, args);
     }
 
     private static final List<? extends CommandArgument> baseTypes = Lists.newArrayList(
@@ -389,7 +428,7 @@ public abstract class CommandArgument
         caseSensitive = config.getOrDefault("case_sensitive", Value.TRUE).getBoolean();
         if (config.containsKey("suggester"))
         {
-            customSuggester = FunctionArgument.fromCommandSpec(host, config.get("suggester"));
+            customSuggester = functionFromSpec(host, config.get("suggester"));
         }
         if (config.containsKey("suggest"))
         {
