@@ -335,6 +335,15 @@ language_tests() -> [
         type(before) == 'number' && after >= before &&
             type(unix_time()) == 'number' && unix_time() > 0
     )],
+    ['system info available outside of the game', _() -> (
+        options = system_info();
+        all(['app_name', 'app_scope', 'app_players', 'java_version', 'java_cpu_count', 'scarpet_version'], options ~ _ != null) &&
+            type(system_info('app_name')) == 'string' &&
+            type(system_info('app_players')) == 'list' &&
+            system_info('java_cpu_count') >= 1 &&
+            system_info('java_used_memory') <= system_info('java_allocated_memory') &&
+            length(system_info('java_version')) > 0
+    )],
     ['date conversion round trip with time fields', _() -> (
         date = convert_date(convert_date(2024, 2, 29, 12, 34, 56));
         slice(date, 0, 6) == [2024, 2, 29, 12, 34, 56] &&

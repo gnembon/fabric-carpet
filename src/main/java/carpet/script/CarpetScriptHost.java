@@ -48,7 +48,6 @@ import org.apache.commons.lang3.tuple.Pair;
 
 import org.jspecify.annotations.Nullable;
 import java.io.IOException;
-import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -663,17 +662,6 @@ public class CarpetScriptHost extends ScriptHost
     }
 
     @Override
-    protected Module getModuleOrLibraryByName(String name)
-    {
-        Module module = scriptServer().getModule(name, true);
-        if (module == null)
-        {
-            throw new InternalExpressionException("Unable to locate package: " + name);
-        }
-        return module;
-    }
-
-    @Override
     protected void runModuleCode(Context c, Module module)
     {
         CarpetContext cc = (CarpetContext) c;
@@ -788,88 +776,23 @@ public class CarpetScriptHost extends ScriptHost
         {
             throw new CarpetExpressionException(scriptServer(), "SCARPET PAUSED (unpause with /script resume)", null);
         }
-        FunctionValue function = getFunction(call);
-        if (function == null)
-        {
-            throw new CarpetExpressionException(scriptServer(), "Couldn't find function '" + call + "' in app '" + this.getVisualName() + "'", null);
-        }
-        List<LazyValue> argv = new ArrayList<>();
+        List<LazyValue> leading = new ArrayList<>();
         if (coords != null)
         {
             for (Integer i : coords)
             {
-                argv.add((c, t) -> new NumericValue(i));
+                leading.add((c, t) -> new NumericValue(i));
             }
-        }
-        String sign = "";
-        for (Token tok : Tokenizer.simple(arg).parseTokens())
-        {
-            switch (tok.type) {
-                case VARIABLE -> {
-                    LazyValue variable = getGlobalVariable(tok.surface);
-                    if (variable != null) {
-                        argv.add(variable);
-                    }
-                }
-                case STRINGPARAM -> {
-                    argv.add((c, t) -> new StringValue(tok.surface));
-                    sign = "";
-                }
-                case LITERAL -> {
-                    try {
-                        String finalSign = sign;
-                        argv.add((c, t) -> new NumericValue(finalSign + tok.surface));
-                        sign = "";
-                    } catch (NumberFormatException exception) {
-                        throw new CarpetExpressionException(scriptServer(), "Fail: " + sign + tok.surface + " seems like a number but it is" +
-                                " not a number. Use quotes to ensure its a string", null);
-                    }
-                }
-                case HEX_LITERAL -> {
-                    try {
-                        String finalSign = sign;
-                        argv.add((c, t) -> new NumericValue(new BigInteger(finalSign + tok.surface.substring(2), 16).doubleValue()));
-                        sign = "";
-                    } catch (NumberFormatException exception) {
-                        throw new CarpetExpressionException(scriptServer(), "Fail: " + sign + tok.surface + " seems like a number but it is" +
-                                " not a number. Use quotes to ensure its a string", null);
-                    }
-                }
-                case OPERATOR, UNARY_OPERATOR -> {
-                    if ((tok.surface.equals("-") || tok.surface.equals("-u")) && sign.isEmpty()) {
-                        sign = "-";
-                    } else {
-                        throw new CarpetExpressionException(scriptServer(), "Fail: operators, like " + tok.surface + " are not " +
-                                "allowed in invoke", null);
-                    }
-                }
-                case FUNCTION ->
-                        throw new CarpetExpressionException(scriptServer(), "Fail: passing functions like " + tok.surface + "() to invoke is " +
-                                "not allowed", null);
-                case OPEN_PAREN, COMMA, CLOSE_PAREN, MARKER ->
-                        throw new CarpetExpressionException(scriptServer(), "Fail: " + tok.surface + " is not allowed in invoke", null);
-            }
-        }
-        List<String> args = function.getArguments();
-        if (argv.size() != args.size())
-        {
-            String error = "Fail: stored function " + call + " takes " + args.size() + " arguments, not " + argv.size() + ":\n";
-            for (int i = 0; i < max(argv.size(), args.size()); i++)
-            {
-                error += (i < args.size() ? args.get(i) : "??") + " => " + (i < argv.size() ? argv.get(i).evalValue(null).getString() : "??") + "\n";
-            }
-            throw new CarpetExpressionException(scriptServer(), error, null);
         }
         try
         {
             // TODO: this is just for now - invoke would be able to invoke other hosts scripts
-            assertAppIntegrity(function.getModule());
             Context context = new CarpetContext(this, source);
-            return scriptServer().events.handleEvents.getWhileDisabled(() -> function.getExpression().evaluatePartial(
-                    () -> function.lazyEval(context, Context.VOID, function.getExpression(), function.getToken(), argv),
-                    context,
-                    Context.VOID
-            ));
+            return scriptServer().events.handleEvents.getWhileDisabled(() -> invoke(context, call, leading, arg));
+        }
+        catch (InternalExpressionException e)
+        {
+            throw new CarpetExpressionException(scriptServer(), e.getMessage(), null);
         }
         catch (ExpressionException e)
         {

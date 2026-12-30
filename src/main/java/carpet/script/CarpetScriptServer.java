@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -60,6 +61,7 @@ public class CarpetScriptServer extends ScriptServer
     public CarpetEventServer events;
 
     private static final List<Module> bundledModuleData = new ArrayList<>();
+    private static final Set<Module> hiddenBundledModules = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final List<Module> ruleModuleData = new ArrayList<>();
 
     /**
@@ -67,14 +69,32 @@ public class CarpetScriptServer extends ScriptServer
      *
      * @param app The {@link Module} of the app
      * @see Module#fromJarPath(String, String, boolean)
+     * @see #registerBuiltInApp(Module, boolean)
      */
     public static void registerBuiltInApp(Module app)
+    {
+        registerBuiltInApp(app, false);
+    }
+
+    /**
+     * Registers a Scarpet App to be always available to {@code /script load} and imports.
+     *
+     * @param app    The {@link Module} of the app
+     * @param hidden Whether the app is left out of the apps suggested to load, so it's only loaded or imported by its name,
+     *               e.g. when other apps use it
+     * @see Module#fromJarPath(String, String, boolean)
+     */
+    public static void registerBuiltInApp(Module app, boolean hidden)
     {
         if (app == null)
         {
             return;
         }
         bundledModuleData.add(app);
+        if (hidden)
+        {
+            hiddenBundledModules.add(app);
+        }
     }
 
     /**
@@ -92,7 +112,7 @@ public class CarpetScriptServer extends ScriptServer
     static
     {
         registerBuiltInApp(Module.carpetNative("camera", false));
-        //registerBuiltInApp(Module.carpetNative("autoplay", false));
+        //registerBuiltInApp(Module.carpetNative("autoplay", false), true);
         registerBuiltInApp(Module.carpetNative("overlay", false));
         registerBuiltInApp(Module.carpetNative("event_test", false));
         registerBuiltInApp(Module.carpetNative("stats_test", false));
@@ -104,7 +124,8 @@ public class CarpetScriptServer extends ScriptServer
         registerBuiltInApp(Module.carpetNative("sctest", false));
         registerBuiltInApp(Module.carpetNative("distance_beta", false));
         registerBuiltInApp(Module.carpetNative("tests", false));
-        registerBuiltInApp(Module.carpetNative("tests_arguments", true));
+        // loaded by the argument tests for the commands they need
+        registerBuiltInApp(Module.carpetNative("tests_arguments", false), true);
         registerBuiltInApp(Module.carpetNative("tests_language", true));
         registerBuiltInApp(Module.carpetNative("tests_world", true));
         registerBuiltInApp(Module.carpetNative("tests_entities", true));
@@ -117,8 +138,15 @@ public class CarpetScriptServer extends ScriptServer
 
     public CarpetScriptServer(MinecraftServer server)
     {
+        // apps are looked up in the world's scripts folder, then getModule also checks the global folder and bundled apps
+        super(scriptsFolder(server), List.of(scriptsFolder(server)), false);
         this.server = server;
         init();
+    }
+
+    private static Path scriptsFolder(MinecraftServer server)
+    {
+        return server.getWorldPath(LevelResource.ROOT).resolve("scripts");
     }
 
     private void init()
@@ -144,26 +172,20 @@ public class CarpetScriptServer extends ScriptServer
         CarpetEventServer.Event.START.onTick(server);
     }
 
+    @Override
     public Module getModule(String name, boolean allowLibraries)
     {
         try
         {
-            Path folder = server.getWorldPath(LevelResource.ROOT).resolve("scripts");
+            Path folder = scriptsFolder(server);
             if (!Files.exists(folder))
             {
                 Files.createDirectories(folder);
             }
-            try (Stream<Path> folderLister = Files.list(folder))
+            Module worldModule = super.getModule(name, allowLibraries);
+            if (worldModule != null)
             {
-                Optional<Path> scriptPath = folderLister
-                        .filter(script ->
-                                script.getFileName().toString().equalsIgnoreCase(name + ".sc") ||
-                                        (allowLibraries && script.getFileName().toString().equalsIgnoreCase(name + ".scl"))
-                        ).findFirst();
-                if (scriptPath.isPresent())
-                {
-                    return Module.fromPath(scriptPath.get());
-                }
+                return worldModule;
             }
 
             Module globalModule = fetchGlobalModule(server, name, allowLibraries);
@@ -199,10 +221,7 @@ public class CarpetScriptServer extends ScriptServer
         }
         try (Stream<Path> folderWalker = Files.walk(globalFolder))
         {
-            Optional<Path> scriptPath = folderWalker
-                    .filter(script -> script.getFileName().toString().equalsIgnoreCase(name + ".sc") ||
-                            (allowLibraries && script.getFileName().toString().equalsIgnoreCase(name + ".scl")))
-                    .findFirst();
+            Optional<Path> scriptPath = folderWalker.filter(script -> isModuleFile(script, name, allowLibraries)).findFirst();
             if (scriptPath.isPresent())
             {
                 return Module.fromPath(scriptPath.get());
@@ -252,7 +271,7 @@ public class CarpetScriptServer extends ScriptServer
         {
             for (Module mi : bundledModuleData)
             {
-                if (!mi.library() && !mi.name().endsWith("_beta"))
+                if (!mi.library() && !mi.name().endsWith("_beta") && !hiddenBundledModules.contains(mi))
                 {
                     moduleNames.add(mi.name());
                 }
@@ -260,7 +279,7 @@ public class CarpetScriptServer extends ScriptServer
         }
         try
         {
-            Path worldScripts = server.getWorldPath(LevelResource.ROOT).resolve("scripts");
+            Path worldScripts = scriptsFolder(server);
             if (!Files.exists(worldScripts))
             {
                 Files.createDirectories(worldScripts);
@@ -499,15 +518,15 @@ public class CarpetScriptServer extends ScriptServer
     }
 
     @Override
-    public Path resolveResource(String suffix)
-    {
-        return server.getWorldPath(LevelResource.ROOT).resolve("scripts/" + suffix);
-    }
-
-    @Override
     public boolean debugStackTraces()
     {
         return Carpet.isDebugEnabled();
+    }
+
+    @Override
+    public String scarpetVersion()
+    {
+        return Carpet.getCarpetVersion();
     }
 
     public void onPlayerLoggedOut(ServerPlayer player, Component reason)

@@ -4,14 +4,19 @@ import carpet.script.exception.ExpressionException;
 import carpet.script.exception.IntegrityException;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.value.FunctionValue;
+import carpet.script.value.NumericValue;
+import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.jspecify.annotations.Nullable;
+import java.math.BigInteger;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -27,7 +32,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-public abstract class ScriptHost
+/**
+ * Hosts a scarpet app, running it the way it works outside of Minecraft.
+ * Implementations running in a game override the parts that work differently there.
+ */
+public class ScriptHost
 {
     private static final Map<Long, Random> randomizers = new Long2ObjectOpenHashMap<>();
 
@@ -145,7 +154,7 @@ public abstract class ScriptHost
 
     public ErrorSnooper errorSnooper = null;
 
-    protected ScriptHost(@Nullable Module code, ScriptServer scriptServer, boolean perUser, ScriptHost parent, Expression.LoadOverride loadOverrides)
+    public ScriptHost(@Nullable Module code, ScriptServer scriptServer, boolean perUser, @Nullable ScriptHost parent, Expression.LoadOverride loadOverrides)
     {
         this.parent = parent;
         this.main = code;
@@ -230,13 +239,147 @@ public abstract class ScriptHost
         ).distinct().sorted();
     }
 
-    protected abstract Module getModuleOrLibraryByName(String name); // this should be shell out in the executor
+    /**
+     * Finds a module to import, see {@link ScriptServer#getModule(String, boolean)}
+     */
+    protected Module getModuleOrLibraryByName(String name)
+    {
+        Module module = scriptServer.getModule(name, true);
+        if (module == null)
+        {
+            throw new InternalExpressionException("Unable to locate package: " + name);
+        }
+        return module;
+    }
 
-    protected abstract void runModuleCode(Context c, Module module); // this should be shell out in the executor
+    /**
+     * Runs the top level code of an imported module
+     */
+    protected void runModuleCode(Context c, Module module)
+    {
+        load(module);
+    }
+
+    /**
+     * Runs the top level code of a module in this host, defining its functions and global variables
+     *
+     * @return the root of the parse tree of the module
+     */
+    public Expression.ExpressionNode load(Module module)
+    {
+        Expression expression = new Expression(module.code());
+        expression.asAModule(module);
+        expression.asATextSource();
+        return execute(expression).getRight();
+    }
+
+    /**
+     * Runs code in this host, compiled in the mode the host was loaded with
+     *
+     * @return the result of the code and the root of its parse tree
+     */
+    public Pair<Value, Expression.ExpressionNode> execute(Expression expression)
+    {
+        return expression.executeAndEvaluate(new Context(this), false, loadOverrides, null);
+    }
 
     public @Nullable FunctionValue getFunction(String name)
     {
         return getFunction(main, name);
+    }
+
+    /**
+     * Calls a function of this app by name from outside of scarpet code, like {@code /script invoke} does, with arguments
+     * given as text: numbers, 'quoted strings' or names of the app's global variables
+     *
+     * @param leading values passed before the ones read from {@code arguments}
+     * @throws InternalExpressionException if there's no such function, or the arguments don't fit it, before it runs
+     */
+    public Value invoke(Context context, String call, List<LazyValue> leading, String arguments)
+    {
+        FunctionValue function = getFunction(call);
+        if (function == null)
+        {
+            throw new InternalExpressionException("Couldn't find function '" + call + "' in app '" + getVisualName() + "'");
+        }
+        List<LazyValue> argv = new ArrayList<>(leading);
+        argv.addAll(parseCallArguments(arguments));
+        checkCallArguments(call, function, argv);
+        assertAppIntegrity(function.getModule());
+        return function.getExpression().evaluatePartial(
+                () -> function.lazyEval(context, Context.VOID, function.getExpression(), function.getToken(), argv),
+                context,
+                Context.VOID
+        );
+    }
+
+    private List<LazyValue> parseCallArguments(String arguments)
+    {
+        List<LazyValue> argv = new ArrayList<>();
+        String sign = "";
+        for (Token tok : Tokenizer.simple(arguments).parseTokens())
+        {
+            switch (tok.type) {
+                case VARIABLE -> {
+                    LazyValue variable = getGlobalVariable(tok.surface);
+                    if (variable != null) {
+                        argv.add(variable);
+                    }
+                }
+                case STRINGPARAM -> {
+                    argv.add((c, t) -> new StringValue(tok.surface));
+                    sign = "";
+                }
+                case LITERAL -> {
+                    try {
+                        String finalSign = sign;
+                        argv.add((c, t) -> new NumericValue(finalSign + tok.surface));
+                        sign = "";
+                    } catch (NumberFormatException exception) {
+                        throw new InternalExpressionException("Fail: " + sign + tok.surface + " seems like a number but it is" +
+                                " not a number. Use quotes to ensure its a string");
+                    }
+                }
+                case HEX_LITERAL -> {
+                    try {
+                        String finalSign = sign;
+                        argv.add((c, t) -> new NumericValue(new BigInteger(finalSign + tok.surface.substring(2), 16).doubleValue()));
+                        sign = "";
+                    } catch (NumberFormatException exception) {
+                        throw new InternalExpressionException("Fail: " + sign + tok.surface + " seems like a number but it is" +
+                                " not a number. Use quotes to ensure its a string");
+                    }
+                }
+                case OPERATOR, UNARY_OPERATOR -> {
+                    if ((tok.surface.equals("-") || tok.surface.equals("-u")) && sign.isEmpty()) {
+                        sign = "-";
+                    } else {
+                        throw new InternalExpressionException("Fail: operators, like " + tok.surface + " are not " +
+                                "allowed in invoke");
+                    }
+                }
+                case FUNCTION ->
+                        throw new InternalExpressionException("Fail: passing functions like " + tok.surface + "() to invoke is " +
+                                "not allowed");
+                case OPEN_PAREN, COMMA, CLOSE_PAREN, MARKER ->
+                        throw new InternalExpressionException("Fail: " + tok.surface + " is not allowed in invoke");
+            }
+        }
+        return argv;
+    }
+
+    private static void checkCallArguments(String call, FunctionValue function, List<LazyValue> argv)
+    {
+        List<String> args = function.getArguments();
+        if (argv.size() != args.size())
+        {
+            String error = "Fail: stored function " + call + " takes " + args.size() + " arguments, not " + argv.size() + ":\n";
+            for (int i = 0; i < Math.max(argv.size(), args.size()); i++)
+            {
+                error += (i < args.size() ? args.get(i) : "??") + " => " + (i < argv.size() ? argv.get(i).evalValue(null).getString() : "??") + "\n";
+            }
+            throw new InternalExpressionException(error);
+        }
     }
 
     public FunctionValue getAssertFunction(Module module, String name)
@@ -438,6 +581,24 @@ public abstract class ScriptHost
         ), getModuleData(module).futureImports.keySet().stream().filter(s -> !s.startsWith("global_"))).filter(predicate);
     }
 
+    /**
+     * @return names of functions of a module that {@code /script globals} lists, in order: hidden ones, starting
+     * with {@code __}, only if {@code all}. Unused imports are listed too, but don't have a function.
+     */
+    public Stream<String> listedFunctionNames(Module module, boolean all)
+    {
+        return globalFunctionNames(module, name -> all || !name.startsWith("__")).sorted();
+    }
+
+    /**
+     * @return names of global variables of a module that {@code /script globals} lists, in order.
+     * Unused imports are listed too, but don't have a variable.
+     */
+    public Stream<String> listedGlobalVariableNames(Module module)
+    {
+        return globalVariableNames(module, name -> name.startsWith("global_")).sorted();
+    }
+
     public ScriptHost retrieveForExecution(String /*Nullable*/ user)
     {
         if (!perUser)
@@ -473,7 +634,13 @@ public abstract class ScriptHost
         LOGGER.error("{}", msg, exc);
     }
 
-    protected abstract ScriptHost duplicate();
+    /**
+     * Creates the host of one user of a per user app
+     */
+    protected ScriptHost duplicate()
+    {
+        return new ScriptHost(main, scriptServer, false, this, loadOverrides);
+    }
 
     public Object getLock(Value name)
     {

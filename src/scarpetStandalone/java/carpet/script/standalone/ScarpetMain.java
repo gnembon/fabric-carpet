@@ -1,0 +1,302 @@
+package carpet.script.standalone;
+
+import carpet.script.Context;
+import carpet.script.ExplainLayout;
+import carpet.script.Expression;
+import carpet.script.LazyValue;
+import carpet.script.Module;
+import carpet.script.ScriptHost;
+import carpet.script.ScriptServer;
+import carpet.script.Token;
+import carpet.script.exception.ExpressionException;
+import carpet.script.exception.InternalExpressionException;
+import carpet.script.value.FunctionValue;
+import carpet.script.value.ListValue;
+import carpet.script.value.StringValue;
+import carpet.script.value.Value;
+
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Runs scarpet code outside of Minecraft, see {@link CommandLine#HELP} for usage
+ */
+public final class ScarpetMain
+{
+    private static final int SUCCESS = 0;
+    private static final int SCRIPT_ERROR = 1;
+    private static final int USAGE_ERROR = 2;
+
+    private final InputStream in;
+    private final PrintStream out;
+    private final PrintStream err;
+
+    private ScarpetMain(InputStream in, PrintStream out, PrintStream err)
+    {
+        this.in = in;
+        this.out = out;
+        this.err = err;
+    }
+
+    public static void main(String[] args)
+    {
+        int status = new ScarpetMain(System.in, System.out, System.err).run(args);
+        System.out.flush();
+        System.err.flush();
+        // also stops any task threads still left running by the script
+        System.exit(status);
+    }
+
+    int run(String[] args)
+    {
+        CommandLine options;
+        try
+        {
+            options = CommandLine.parse(args);
+        }
+        catch (CommandLine.UsageException e)
+        {
+            return usageError(e.getMessage());
+        }
+        if (options.help)
+        {
+            out.print(CommandLine.HELP);
+            return SUCCESS;
+        }
+        if (options.version)
+        {
+            String version = new ScriptServer(Path.of(""), List.of(), false).scarpetVersion();
+            out.println("scarpet " + (version == null ? "(development build)" : version));
+            return SUCCESS;
+        }
+
+        Path base = Path.of("").toAbsolutePath();
+        Module main = null;
+        try
+        {
+            if (options.scriptFromStdin())
+            {
+                main = new Module("stdin", new String(in.readAllBytes(), StandardCharsets.UTF_8), false);
+            }
+            else if (options.script != null)
+            {
+                Path script = Path.of(options.script).toAbsolutePath();
+                if (!Files.isRegularFile(script))
+                {
+                    return usageError("can't read " + options.script + ": no such file");
+                }
+                main = Module.fromPath(script);
+                base = script.getParent();
+            }
+        }
+        catch (IOException | IllegalArgumentException e)
+        {
+            return usageError("can't read " + (options.script == null ? "standard input" : options.script) + ": " + e.getMessage());
+        }
+
+        List<Path> modulePath = new ArrayList<>();
+        modulePath.add(base);
+        modulePath.addAll(options.libraries);
+        ScriptHost host = new ScriptHost(main, new ScriptServer(base, modulePath, options.debug), false, null, options.loadMode);
+        try
+        {
+            Value arguments = ListValue.wrap((options.invoke == null ? options.arguments : List.<String>of()).stream().<Value>map(StringValue::new)).bindTo("global_args");
+            host.setGlobalVariable(main, "global_args", (c, t) -> arguments);
+            return execute(options, host, main);
+        }
+        catch (CommandLine.UsageException e)
+        {
+            return usageError(e.getMessage());
+        }
+        catch (ExpressionException e)
+        {
+            err.println(e.getMessage());
+            for (FunctionValue function : e.stack)
+            {
+                Token token = function.getToken();
+                err.println("  ... in " + function.fullName() + " /" + (token.lineno + 1) + ":" + (token.linepos + 1));
+            }
+            printDebugTrace(options, e);
+            return SCRIPT_ERROR;
+        }
+        catch (ArithmeticException e)
+        {
+            err.println("Math doesn't compute... " + e.getMessage());
+            printDebugTrace(options, e);
+            return SCRIPT_ERROR;
+        }
+        catch (StackOverflowError e)
+        {
+            err.println("Your thoughts are too deep");
+            return SCRIPT_ERROR;
+        }
+        finally
+        {
+            host.onClose();
+        }
+    }
+
+    private int execute(CommandLine options, ScriptHost host, @Nullable Module main) throws CommandLine.UsageException
+    {
+        if (options.explain)
+        {
+            printTokens(explain(options, host, main));
+            return SUCCESS;
+        }
+        if (main != null)
+        {
+            host.root = host.load(main);
+        }
+        if (options.execute != null)
+        {
+            Expression expression = new Expression(options.execute);
+            expression.asAModule(main);
+            printResult(options, host.execute(expression).getLeft());
+        }
+        else if (options.invoke != null)
+        {
+            printResult(options, invoke(host, options.invoke, options.arguments));
+        }
+        else if (options.globals)
+        {
+            printGlobals(host, main, options.all);
+        }
+        return SUCCESS;
+    }
+
+    private static List<Token> explain(CommandLine options, ScriptHost host, @Nullable Module main)
+    {
+        // like /script explain: the expression is only used for the built in functions and to report errors
+        Expression expression = new Expression("");
+        expression.asAModule(main);
+        Context context = new Context(host);
+        if (options.execute != null)
+        {
+            return expression.explain(context, options.execute, null, options.explainStyle);
+        }
+        if (options.invoke != null)
+        {
+            host.root = host.load(main);
+            return expression.explain(context, null, options.invoke, null);
+        }
+        return expression.explain(context, main.code(), null, options.explainStyle);
+    }
+
+    private static Value invoke(ScriptHost host, String call, List<String> arguments) throws CommandLine.UsageException
+    {
+        if (call.startsWith("__"))
+        {
+            throw new CommandLine.UsageException("hidden functions are only callable in scripts");
+        }
+        try
+        {
+            return host.invoke(new Context(host), call, List.of(), String.join(" ", arguments));
+        }
+        catch (InternalExpressionException e)
+        {
+            // the function couldn't be called with these arguments, errors while it runs are reported differently
+            throw new CommandLine.UsageException(e.getMessage());
+        }
+    }
+
+    private void printResult(CommandLine options, Value result)
+    {
+        if (!options.quiet && !result.isNull())
+        {
+            out.println(result.getString());
+        }
+    }
+
+    private void printGlobals(ScriptHost host, @Nullable Module main, boolean all)
+    {
+        String app = host.getVisualName();
+        out.println("Stored functions in " + app + ":");
+        host.listedFunctionNames(main, all).forEach(name -> {
+            FunctionValue function = host.getFunction(name);
+            if (function == null)
+            {
+                out.println(name + " - unused import");
+            }
+            else
+            {
+                Token token = function.getToken();
+                out.println(function.fullName() + "  defined at: line " + (token.lineno + 1) + " pos " + (token.linepos + 1));
+                function.getExpression().getExpressionSnippet(token).forEach(out::println);
+            }
+            out.println("----------------");
+        });
+        out.println();
+        out.println("Global variables in " + app + ":");
+        host.listedGlobalVariableNames(main).forEach(name -> {
+            LazyValue variable = host.getGlobalVariable(name);
+            out.println(variable == null ? name + " - unused import" : name + ": " + variable.evalValue(null).getPrettyString());
+        });
+    }
+
+    /**
+     * Prints tokens the way /script explain does, with 1-based line numbers
+     */
+    private void printTokens(List<Token> tokens)
+    {
+        int numberWidth = String.valueOf(ExplainLayout.lastLine(tokens) + 1).length();
+        StringBuilder line = new StringBuilder();
+        ExplainLayout.print(tokens, new ExplainLayout.Printer()
+        {
+            @Override
+            public void startLine(int lineno, int indent)
+            {
+                flush(line);
+                String number = String.valueOf(lineno + 1);
+                line.append(" ".repeat(numberWidth - number.length())).append(number).append(" | ").append(" ".repeat(indent));
+            }
+
+            @Override
+            public void token(Token token)
+            {
+                // tokens carry their own spacing in how they are displayed
+                line.append(token.displayed());
+                if (!token.comment.isEmpty())
+                {
+                    if (!line.isEmpty() && line.charAt(line.length() - 1) != ' ')
+                    {
+                        line.append(' ');
+                    }
+                    line.append("/* ").append(token.comment).append(" */ ");
+                }
+            }
+        });
+        flush(line);
+    }
+
+    private void flush(StringBuilder line)
+    {
+        if (!line.isEmpty())
+        {
+            out.println(line);
+            line.setLength(0);
+        }
+    }
+    private void printDebugTrace(CommandLine options, Throwable e)
+    {
+        if (options.debug)
+        {
+            e.printStackTrace(err);
+        }
+    }
+
+    private int usageError(String message)
+    {
+        err.println("scarpet: " + message);
+        err.println("Try 'scarpet --help' for more information.");
+        return USAGE_ERROR;
+    }
+
+}

@@ -61,6 +61,57 @@ jar {
 	}
 }
 
+// Standalone scarpet interpreter: the core language running without Minecraft (or carpet).
+// It is compiled without Minecraft on the classpath, so Minecraft dependencies creeping into the core it uses fail the build.
+// Scarpet logs through SLF4J; the game's log4j jars are its backend here, configured by src/scarpetStandalone/resources/log4j2.xml.
+def scarpetStandaloneLibrary = { File file -> file.name ==~ /(fastutil|gson|guava|failureaccess|commons-lang3|commons-io|slf4j-api|jspecify|log4j-api|log4j-core|log4j-slf4j2-impl)-\d.*\.jar/ }
+def scarpetMain = 'carpet.script.standalone.ScarpetMain'
+
+sourceSets {
+	scarpetStandalone {
+		compileClasspath += sourceSets.main.output + files({ configurations.compileClasspath.filter(scarpetStandaloneLibrary) })
+		runtimeClasspath += sourceSets.main.output + files({ configurations.runtimeClasspath.filter(scarpetStandaloneLibrary) })
+	}
+}
+
+tasks.register('runScarpet', JavaExec) {
+	group = 'scarpet'
+	description = 'Runs the standalone scarpet interpreter, pass its arguments with --args="..."'
+	classpath = sourceSets.scarpetStandalone.runtimeClasspath
+	mainClass = scarpetMain
+	standardInput = System.in
+}
+
+tasks.register('scarpetStandaloneJar', Jar) {
+	group = 'scarpet'
+	description = 'Builds the self-contained jar of the standalone scarpet interpreter, scarpet-<version>-standalone.jar'
+	archiveBaseName = 'scarpet'
+	archiveClassifier = 'standalone'
+	manifest {
+		attributes 'Main-Class': scarpetMain, 'Implementation-Version': project.version, 'Multi-Release': 'true'
+	}
+	from sourceSets.scarpetStandalone.output
+	from(sourceSets.main.output.classesDirs) {
+		include 'carpet/script/**'
+	}
+	from({ configurations.runtimeClasspath.filter(scarpetStandaloneLibrary).collect { zipTree(it) } }) {
+		exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', '**/module-info.class'
+	}
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.register('testScarpetStandalone', JavaExec) {
+	group = 'verification'
+	description = 'Runs the scarpet tests that don\'t need Minecraft with the standalone scarpet interpreter'
+	classpath = sourceSets.scarpetStandalone.runtimeClasspath
+	mainClass = scarpetMain
+	args '-q', file('src/main/resources/assets/carpet/scripts/tests.sc').absolutePath, '--invoke', 'run_vanilla_tests'
+}
+
+tasks.named('check') {
+	dependsOn 'testScarpetStandalone'
+}
+
 // configure the maven publication
 publishing {
 	publications {

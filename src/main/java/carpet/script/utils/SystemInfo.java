@@ -4,6 +4,7 @@ import carpet.script.CarpetContext;
 import carpet.script.CarpetScriptHost;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
+import carpet.script.language.Sys;
 import carpet.script.value.BooleanValue;
 import carpet.script.value.EntityValue;
 import carpet.script.value.ListValue;
@@ -12,7 +13,6 @@ import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 import carpet.script.value.ValueConversions;
-import com.sun.management.OperatingSystemMXBean;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.gamerules.GameRule;
@@ -23,7 +23,6 @@ import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec2;
 
-import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,25 +32,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 public class SystemInfo
 {
     @SuppressWarnings("DoubleBraceInitialization")
     private static final Map<String, Function<CarpetContext, Value>> options = new HashMap<>()
     {{
-        put("app_name", c ->
-        {
-            String name = c.host.getName();
-            return name == null ? Value.NULL : new StringValue(name);
-        });
         put("app_list", c -> ListValue.wrap(((CarpetScriptHost) c.host).scriptServer().modules.keySet().stream().filter(Objects::nonNull).map(StringValue::new)));
-        // seems we set the parent only on the global copy of the player app, but player apps have defined parent host, so that should suffice.
-        put("app_scope", c -> StringValue.of(c.host.isPerUser() || c.host.parent != null ? "player" : "global"));
-        // same for app players
-        put("app_players", c -> c.host.parent == null
-                ? ListValue.wrap(c.host.getUserList().stream().map(StringValue::new))
-                : ListValue.wrap(c.host.parent.getUserList().stream().map(StringValue::new))
-        );
 
         put("world_name", c -> new StringValue(c.server().getWorldData().getLevelName()));
         put("world_seed", c -> new NumericValue(c.level().getSeed()));
@@ -145,32 +133,6 @@ public class SystemInfo
             return ListValue.wrap(ticks);
         });
 
-        put("java_max_memory", c -> new NumericValue(Runtime.getRuntime().maxMemory()));
-        put("java_allocated_memory", c -> new NumericValue(Runtime.getRuntime().totalMemory()));
-        put("java_used_memory", c -> new NumericValue(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
-        put("java_cpu_count", c -> new NumericValue(Runtime.getRuntime().availableProcessors()));
-        put("java_version", c -> StringValue.of(System.getProperty("java.version")));
-        put("java_bits", c -> {
-            for (String property : new String[]{"sun.arch.data.model", "com.ibm.vm.bitmode", "os.arch"})
-            {
-                String value = System.getProperty(property);
-                if (value != null && value.contains("64"))
-                {
-                    return new NumericValue(64);
-                }
-            }
-            return new NumericValue(32);
-        });
-        put("java_system_cpu_load", c -> {
-            OperatingSystemMXBean osBean = ManagementFactory.getPlatformMXBean(
-                    OperatingSystemMXBean.class);
-            return new NumericValue(osBean.getCpuLoad());
-        });
-        put("java_process_cpu_load", c -> {
-            OperatingSystemMXBean osBean = ManagementFactory.getPlatformMXBean(
-                    OperatingSystemMXBean.class);
-            return new NumericValue(osBean.getProcessCpuLoad());
-        });
         put("world_carpet_rules", c -> Carpet.getAllCarpetRules());
         put("world_gamerules", c -> {
             Map<Value, Value> rules = new HashMap<>();
@@ -197,17 +159,20 @@ public class SystemInfo
             Vec2 rotation = c.source().getRotation();
             return ListValue.of(new NumericValue(rotation.x), new NumericValue(rotation.y));
         });
-        put("scarpet_version", c -> StringValue.of(Carpet.getCarpetVersion()));
     }};
 
+    /**
+     * @return the value of a game or general option, or {@code null} if there is no such option
+     */
     public static Value get(String what, CarpetContext cc)
     {
-        return options.getOrDefault(what, c -> null).apply(cc);
+        Function<CarpetContext, Value> option = options.get(what);
+        return option != null ? option.apply(cc) : Sys.systemInfo(what, cc);
     }
 
     public static Value getAll()
     {
-        return ListValue.wrap(options.keySet().stream().map(StringValue::of));
+        return ListValue.wrap(Stream.concat(options.keySet().stream(), Sys.systemInfoOptions().stream()).map(StringValue::of));
     }
 
 }

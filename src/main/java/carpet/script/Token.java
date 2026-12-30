@@ -79,6 +79,13 @@ public class Token implements Comparable<Token> {
         surface += c;
     }
 
+    /**
+     * @return how the token is shown when explaining code: its display form if it has one, otherwise its surface
+     */
+    public String displayed() {
+        return display.isEmpty() ? surface : display;
+    }
+
     public void append(String s) {
         surface += s;
     }

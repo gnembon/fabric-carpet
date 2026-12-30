@@ -1034,6 +1034,11 @@ public class Expression
         }
     }
 
+    /**
+     * Styles that {@link #explain} can show code in
+     */
+    public static final List<String> EXPLAIN_STYLES = List.of("raw", "clean", "functional", "canonical", "optimized", "functional_optimized");
+
     public Pair<Value, ExpressionNode> executeAndEvaluate(Context c, boolean optimize, LoadOverride override, @Nullable Consumer<String> logger)
     {
         if (ast == null)

@@ -3,7 +3,6 @@ package carpet.script.language;
 import carpet.script.Context;
 import carpet.script.Expression;
 import carpet.script.LazyValue;
-import carpet.script.ScriptHost;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.utils.PerlinNoiseSampler;
 import carpet.script.utils.SimplexNoiseSampler;
@@ -14,15 +13,24 @@ import carpet.script.value.MapValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
+import com.sun.management.OperatingSystemMXBean;
 
+import org.jspecify.annotations.Nullable;
+
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.GregorianCalendar;
+import java.util.HashMap;
 import java.util.IllegalFormatException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TimeZone;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -32,6 +40,69 @@ public class Sys
     public static final Random randomizer = new Random();
     // %[argument_index$][flags][width][.precision][t]conversion
     private static final Pattern formatPattern = Pattern.compile("%(\\d+\\$)?([-#+ 0,(<]*)?(\\d+)?(\\.\\d+)?([tT])?([a-zA-Z%])");
+
+    // system_info options available wherever scarpet runs, those of the game are added by it
+    private static final Map<String, Function<Context, Value>> systemInfoOptions = new HashMap<>();
+
+    static
+    {
+        systemInfoOptions.put("app_name", c ->
+        {
+            String name = c.host.getName();
+            return name == null ? Value.NULL : new StringValue(name);
+        });
+        // seems we set the parent only on the global copy of the player app, but player apps have defined parent host, so that should suffice.
+        systemInfoOptions.put("app_scope", c -> StringValue.of(c.host.isPerUser() || c.host.parent != null ? "player" : "global"));
+        // same for app players
+        systemInfoOptions.put("app_players", c -> c.host.parent == null
+                ? ListValue.wrap(c.host.getUserList().stream().map(StringValue::new))
+                : ListValue.wrap(c.host.parent.getUserList().stream().map(StringValue::new))
+        );
+        systemInfoOptions.put("java_max_memory", c -> new NumericValue(Runtime.getRuntime().maxMemory()));
+        systemInfoOptions.put("java_allocated_memory", c -> new NumericValue(Runtime.getRuntime().totalMemory()));
+        systemInfoOptions.put("java_used_memory", c -> new NumericValue(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
+        systemInfoOptions.put("java_cpu_count", c -> new NumericValue(Runtime.getRuntime().availableProcessors()));
+        systemInfoOptions.put("java_version", c -> StringValue.of(System.getProperty("java.version")));
+        systemInfoOptions.put("java_bits", c -> {
+            for (String property : new String[]{"sun.arch.data.model", "com.ibm.vm.bitmode", "os.arch"})
+            {
+                String value = System.getProperty(property);
+                if (value != null && value.contains("64"))
+                {
+                    return new NumericValue(64);
+                }
+            }
+            return new NumericValue(32);
+        });
+        systemInfoOptions.put("java_system_cpu_load", c -> {
+            OperatingSystemMXBean osBean = ManagementFactory.getPlatformMXBean(
+                    OperatingSystemMXBean.class);
+            return new NumericValue(osBean.getCpuLoad());
+        });
+        systemInfoOptions.put("java_process_cpu_load", c -> {
+            OperatingSystemMXBean osBean = ManagementFactory.getPlatformMXBean(
+                    OperatingSystemMXBean.class);
+            return new NumericValue(osBean.getProcessCpuLoad());
+        });
+        systemInfoOptions.put("scarpet_version", c -> StringValue.of(c.scriptServer().scarpetVersion()));
+    }
+
+    /**
+     * @return the value of a {@code system_info} option that is available wherever scarpet runs, or {@code null} if there is no such option
+     */
+    public static @Nullable Value systemInfo(String option, Context c)
+    {
+        Function<Context, Value> value = systemInfoOptions.get(option);
+        return value == null ? null : value.apply(c);
+    }
+
+    /**
+     * @return names of the {@code system_info} options that are available wherever scarpet runs
+     */
+    public static Set<String> systemInfoOptions()
+    {
+        return Collections.unmodifiableSet(systemInfoOptions.keySet());
+    }
 
     public static void apply(Expression expression)
     {
@@ -338,6 +409,21 @@ public class Sys
         {
             System.out.println(v.getString());
             return v; // pass through for variables
+        });
+
+        expression.addContextFunction("system_info", -1, (c, t, lv) ->
+        {
+            if (lv.isEmpty())
+            {
+                return ListValue.wrap(systemInfoOptions.keySet().stream().map(StringValue::of));
+            }
+            if (lv.size() == 1)
+            {
+                // options of the game are null when running outside of it
+                Value res = systemInfo(lv.get(0).getString(), c);
+                return res == null ? Value.NULL : res;
+            }
+            throw new InternalExpressionException("'system_info' requires one or no parameters");
         });
 
         expression.addContextFunction("time", 0, (c, t, lv) ->

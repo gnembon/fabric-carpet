@@ -2,7 +2,7 @@
 // Use /tests runall or /tests run <name>; single-test names are suggested without spaces.
 // Runs start on the next server tick so nested run() calls complete before their results are checked.
 // Player cases run last in a task and dock Minecraft access between normal ticks; do not use game_tick() in them.
-// /tests argument <type> <value> echoes a parsed command argument, e.g. /tests argument pos 10 64 -20.
+// Argument cases briefly load tests_arguments as an app with /tests_arguments <type> <value> commands.
 // /tests run argument_int checks one argument type; runall includes every built-in argument type.
 // Visual draw_shape cases use nearby player-relative positions, separate from the destructive fixtures.
 // A single selected case is centered 6 blocks ahead; runall keeps every case in a compact gallery.
@@ -11,38 +11,38 @@
 // Walk around to inspect them with a Carpet client; passes confirm API calls, not rendering.
 // The gallery does not modify terrain or follow the player. Vanilla particles are not equivalent.
 
-import('tests_arguments', 'argument_types', 'argument_echo', 'argument_tests');
+// Test suites are imported by the functions that need them, not when the app loads or reads its config,
+// so that loading it (e.g. outside of Minecraft for run_vanilla_tests) doesn't pull in the in-game suites.
 
-__config() -> (
-    commands = {
+__config() -> {
+    'scope' -> 'player',
+    'command_permission' -> 'players',
+    'commands' -> {
         'runall' -> 'runall',
         'run <name>' -> 'run_test'
-    };
-    for(argument_types(),
-        put(commands, 'argument ' + _ + ' <value_' + _ + '>', 'argument_echo')
-    );
-    {
-        'scope' -> 'player',
-        'command_permission' -> 'players',
-        'commands' -> commands,
-        'arguments' -> {
-            'name' -> {'type' -> 'term', 'suggester' -> _(args) -> _test_names()}
-        }
+    },
+    'arguments' -> {
+        // test names are only collected, importing the suites, when suggestions are requested
+        'name' -> {'type' -> 'term', 'suggester' -> _(args) -> _test_names()}
     }
-);
+};
 
-import('tests_language', 'language_tests');
-import('tests_world', 'world_tests');
-import('tests_entities', 'entity_tests');
-import('tests_player', 'player_tests', 'player_tests_cleanup');
-import('tests_inventory', 'inventory_tests');
-import('tests_menus', 'menu_tests', 'menu_tests_cleanup');
-import('tests_auxiliary', 'auxiliary_tests');
-import('tests_shapes', 'shape_tests');
+_import_suites() -> (
+    import('tests_arguments', 'argument_tests');
+    import('tests_language', 'language_tests');
+    import('tests_world', 'world_tests');
+    import('tests_entities', 'entity_tests');
+    import('tests_player', 'player_tests', 'player_tests_cleanup');
+    import('tests_inventory', 'inventory_tests');
+    import('tests_menus', 'menu_tests', 'menu_tests_cleanup');
+    import('tests_auxiliary', 'auxiliary_tests');
+    import('tests_shapes', 'shape_tests')
+);
 
 _test_name(name) -> replace(replace(name, '[^A-Za-z0-9_]+', '_'), '^_|_$', '');
 
 _suites(p, origin) -> (
+    _import_suites();
     y = origin:1;
     entity_origin = [origin:0 + 8, y, origin:2];
     inventory_origin = [origin:0 + 16, y, origin:2];
@@ -68,9 +68,14 @@ _test_names() -> (
     names
 );
 
-_report(p, message, level) -> task_dock(
-    print(p, message);
-    logger(level, message)
+// without a player, as outside of Minecraft, results are just printed
+_report(p, message, level) -> if(p == null,
+    print(message)
+,
+    task_dock(
+        print(p, message);
+        logger(level, message)
+    )
 );
 
 _run_suite(suite, p, wanted) -> (
@@ -193,7 +198,17 @@ _run_tests(wanted) -> (
     )
 );
 
-__on_close() -> (menu_tests_cleanup(); player_tests_cleanup());
+__on_close() -> (_import_suites(); menu_tests_cleanup(); player_tests_cleanup());
 
 runall() -> (schedule(1, '_run_tests', null); 1);
 run_test(name) -> (schedule(1, '_run_tests', name); 1);
+
+// Runs only the suites that don't need Minecraft, so they also work outside of it:
+// scarpet tests.sc --invoke run_vanilla_tests
+// Returns the number of passed tests, and throws if any failed so the runner exits with an error.
+run_vanilla_tests() -> (
+    import('tests_language', 'language_tests');
+    counts = _run_suite(['language', _() -> language_tests()], null, null);
+    if(counts:1 > 0, throw(counts:1 + ' vanilla tests failed'));
+    counts:0
+);

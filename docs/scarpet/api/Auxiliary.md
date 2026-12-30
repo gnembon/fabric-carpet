@@ -759,6 +759,11 @@ available system_info options. It can be used to
 fetch various information, mostly not changing, or only available via low level
 system calls. In all circumstances, these are only provided as read-only.
 
+Outside of Minecraft, for instance when running scripts with the standalone scarpet interpreter, only `app_name`, `app_scope`,
+`app_players`, the `java_...` system properties and `scarpet_version` are available. All other options return `null` there,
+so i.e. `system_info('game_version') == null` tells the app it doesn't run in the game.
+In the game, requesting an unknown option throws an error.
+
 ##### Available options in the scarpet app space:
   * `app_name` - current app name or `null` if its a default app
   * `app_list` - list of all loaded apps excluding default commandline app
@@ -840,7 +845,7 @@ individual tick times may vary greatly, and these need to be taken with the litt
  * `java_process_cpu_load` - current percentage of CPU used by JVM
  
 ##### Scarpet related properties
- * `scarpet_version` - returns the version of the carpet your scarpet comes with.
+ * `scarpet_version` - returns the version of the carpet your scarpet comes with, or `null` if it can't be determined.
 
 ## NBT Storage
 

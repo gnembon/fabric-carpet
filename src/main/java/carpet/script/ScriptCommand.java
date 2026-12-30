@@ -23,15 +23,11 @@ import net.minecraft.world.level.gamerules.GameRules;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
@@ -387,7 +383,7 @@ public class ScriptCommand
         LiteralArgumentBuilder<CommandSourceStack> x = literal("explain").requires(Vanilla.Commands_scriptACEPermission()).
                         executes((cc) -> explain(cc, null, null, null)).
                         then(literal("expression").
-                                then(argument("style", StringArgument.word()).suggests(suggestLiteral("raw", "clean", "functional", "canonical", "optimized", "functional_optimized")).
+                                then(argument("style", StringArgument.word()).suggests(suggestLiteral(Expression.EXPLAIN_STYLES.toArray(String[]::new))).
                                         then(argument("expr", StringArgument.greedyString()).suggests(serverOnly(ScriptCommand::suggestCode)).
                                                 executes((cc) -> explain(cc, StringArgument.getString(cc, "expr"), null, StringArgument.getString(cc, "style")))
                                         )
@@ -399,7 +395,7 @@ public class ScriptCommand
                                 )
                         ).
                         then(literal("source").
-                                then(argument("style", StringArgument.word()).suggests(suggestLiteral("raw", "clean", "functional", "canonical", "optimized", "functional_optimized")).
+                                then(argument("style", StringArgument.word()).suggests(suggestLiteral(Expression.EXPLAIN_STYLES.toArray(String[]::new))).
                                         executes((cc) -> explain(cc, null, null, StringArgument.getString(cc, "style")))
                                 )
                         );
@@ -471,7 +467,7 @@ public class ScriptCommand
         CarpetScriptServer scriptServer = ss(source.getServer());
 
         Carpet.Messenger_message(source, "lb Stored functions" + ((host == scriptServer.globalHost) ? ":" : " in " + host.getVisualName() + ":"));
-        host.globalFunctionNames(host.main, (str) -> all || !str.startsWith("__")).sorted().forEach((s) -> {
+        host.listedFunctionNames(host.main, all).forEach((s) -> {
             FunctionValue fun = host.getFunction(s);
             if (fun == null)
             {
@@ -492,7 +488,7 @@ public class ScriptCommand
         //Messenger.m(source, "w "+code);
         Carpet.Messenger_message(source, "w  ");
         Carpet.Messenger_message(source, "lb Global variables" + ((host == scriptServer.globalHost) ? ":" : " in " + host.getVisualName() + ":"));
-        host.globalVariableNames(host.main, (s) -> s.startsWith("global_")).sorted().forEach((s) -> {
+        host.listedGlobalVariableNames(host.main).forEach((s) -> {
             LazyValue variable = host.getGlobalVariable(s);
             if (variable == null)
             {
@@ -601,54 +597,30 @@ public class ScriptCommand
 
     private static void prettyPrintTokens(CommandSourceStack source, List<Token> tokens)
     {
-        Map<Integer, Integer> indents = new HashMap<>();
-        for (Token token : tokens)
-        {
-            indents.put(token.lineno, Math.min(indents.getOrDefault(token.lineno, token.linepos), token.linepos));
-        }
-        List<Integer> lines = new ArrayList<>(indents.keySet());
-        Collections.sort(lines);
-        int lineMax = String.valueOf(lines.getLast()).length();
-        Deque<Integer> indentsStack = new ArrayDeque<>(lines);
-
+        int lineMax = String.valueOf(ExplainLayout.lastLine(tokens)).length();
         List<Component> elements = new ArrayList<>();
-        for (int i = 0; i < tokens.size(); i++)
+        ExplainLayout.print(tokens, new ExplainLayout.Printer()
         {
-            Token token = tokens.get(i);
-            if (!indentsStack.isEmpty() && token.lineno == indentsStack.peekFirst())
+            @Override
+            public void startLine(int lineno, int indent)
             {
                 flushElements(source, elements);
-                indentsStack.pollFirst();
-                // remove all elements of intendStack that don't have any more tokens
-                outer: while (!indentsStack.isEmpty())
-                {
-                    int nextLineNo = indentsStack.peekFirst();
-                    for (int j = i + 1; j < tokens.size(); j++)
-                    {
-                        if (tokens.get(j).lineno == nextLineNo)
-                        {
-                            break outer;
-                        }
-                    }
-                    indentsStack.pollFirst();
-                }
-
-                int lastPos = indents.getOrDefault(token.lineno, 0);
-                elements.add(Carpet.Messenger_compose("fi " + " ".repeat(lineMax - String.valueOf(token.lineno).length()) + token.lineno));
-                elements.add(Carpet.Messenger_compose("g | " + " ".repeat(lastPos)));
+                elements.add(Carpet.Messenger_compose("fi " + " ".repeat(lineMax - String.valueOf(lineno).length()) + lineno));
+                elements.add(Carpet.Messenger_compose("g | " + " ".repeat(indent)));
             }
-            elements.add(tokenToComponent(token));
-        }
+
+            @Override
+            public void token(Token token)
+            {
+                elements.add(tokenToComponent(token));
+            }
+        });
         flushElements(source, elements);
     }
 
     private static Component tokenToComponent(Token token)
     {
-        String surface = token.surface;
-        if (!token.display.isEmpty())
-        {
-            surface = token.display;
-        }
+        String surface = token.displayed();
         if (token.comment.isEmpty())
         {
             return Carpet.Messenger_compose(styleForToken(token) + " " + surface);//, "^gi " + String.format("%s: line %s, pos %s", token.surface, token.lineno, token.linepos));

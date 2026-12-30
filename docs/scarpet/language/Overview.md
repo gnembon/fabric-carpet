@@ -6,7 +6,8 @@ and interact with the world.
 
 This specification is divided into two sections: this one is agnostic to any 
 Minecraft related features and could function on its own, and CarpetExpression 
-for Minecraft specific routines and world manipulation functions.
+for Minecraft specific routines and world manipulation functions. The language part also runs outside of the game,
+from the command line, see [Running scarpet outside of Minecraft](#running-scarpet-outside-of-minecraft).
 
 # Synopsis
 
@@ -272,6 +273,75 @@ check_foo_not_zero();
 ...
 check_foo_not_zero() -> if(global_foo == 0, global_foo = 1)
 </pre>
+
+## Running scarpet outside of Minecraft
+
+The language described in this section doesn't need the game, so scarpet code can also run from the command line,
+like scripts of other programming languages, with the standalone scarpet interpreter. It runs the core language only:
+functions of the Minecraft API, like `player()` or `block()`, aren't defined there, and calling them fails with an error
+like `Function 'player' is not defined yet`. There are no events, and an app's `__config()` isn't used. Apps can check
+where they run with `system_info()`: outside of the game only its `app_name`, `app_scope`, `app_players`, `java_...` and
+`scarpet_version` options are available, and other ones, like `system_info('game_version')`, are `null`.
+
+### Building the interpreter
+
+The interpreter is built from the carpet sources, with Java 25:
+
+<pre>
+./gradlew scarpetStandaloneJar
+</pre>
+
+This creates `build/libs/scarpet-&lt;version&gt;-standalone.jar`, which has everything it needs besides Java,
+so it can be copied anywhere. When working on scarpet itself, `./gradlew -q runScarpet --args="..."` runs it straight
+from the sources, with paths relative to the project folder, and `./gradlew testScarpetStandalone` runs the scarpet tests that
+don't need Minecraft with it, as part of `./gradlew check`.
+
+### Running scripts
+
+<pre>
+java -jar scarpet-&lt;version&gt;-standalone.jar [OPTIONS] [SCRIPT | -] [ARGS...]
+</pre>
+
+It's handy to make it a `scarpet` command, which the examples below use, e.g. with
+`alias scarpet='java -jar /path/to/scarpet-<version>-standalone.jar'` in a Unix shell, or on Windows with
+a `scarpet.cmd` file on the `PATH` containing `@java -jar C:\path\to\scarpet-<version>-standalone.jar %*`.
+
+Running an app (`.sc`) or a library (`.scl`) file runs its top level code, like `/script load` does in game. Arguments
+after the script are available to it in `global_args`, a list of strings. With the following `hello.sc`:
+
+<pre>
+// greets everyone named on the command line
+greet(name) -> 'Hello ' + name + '!';
+for(global_args, print(greet(_)))
+</pre>
+
+<pre>
+> scarpet hello.sc Alice Bob
+Hello Alice!
+Hello Bob!
+</pre>
+
+Without a script (and `-e`), or with `-` instead of it, the code is read from the standard input, so `scarpet < hello.sc`
+works too. The interpreter also does what the `/script` command does in game:
+
+| Command line | In game | Does |
+|---|---|---|
+| `scarpet -e "reduce(range(1, 11), _a + _, 0)"` | `/script run ...` | evaluates the code and prints its result, `55` |
+| `scarpet hello.sc -e "greet('Alex')"` | `/script in hello run ...` | the same, inside the loaded app |
+| `scarpet hello.sc --invoke greet "'Steve'"` | `/script in hello invoke greet 'Steve'` | calls a function of the app and prints its result |
+| `scarpet hello.sc --globals` | `/script in hello globals` | lists functions of the app and its global variables |
+| `scarpet hello.sc -x=optimized` | `/script in hello explain source optimized` | shows how the code compiles, also with `-e` or `--invoke` |
+| `scarpet --load-mode optimized hello.sc` | `/script load hello optimized` | compiles the code in another mode |
+
+Arguments of `--invoke` are read like `/script invoke` reads them: numbers, `'quoted strings'` (so they need quoting
+from the shell as well) or names of the app's global variables.
+
+Modules the script imports are looked up in its folder first, or in the current one when it comes from the standard input,
+and then in folders added with `-L <folder>`.
+
+`print()` writes to the standard output, and errors, with the code snippet where they happened, to the standard error.
+The interpreter exits with status `0` on success, `1` when the code fails to compile or run, and `2` when it's used wrongly or
+can't read the script. `scarpet --help` lists all its options.
 
 ## Scarpet preprocessor
 

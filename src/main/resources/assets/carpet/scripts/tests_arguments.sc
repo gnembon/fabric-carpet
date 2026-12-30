@@ -1,7 +1,13 @@
+// Argument tests, imported by the tests app. Only an app's config can register commands, so to parse
+// arguments of every type the cases also load this file as a separate global app with
+// /tests_arguments <type> <value> commands, e.g. /tests_arguments pos 10 64 -20, which echo the parsed value.
+// The config is ignored when the file is imported.
+
 global_argument_result = null;
+global_argument_app = false;
 
 // Keep one entry for every key in CommandArgument.builtIns. Expectations run only inside a test,
-// not while building the command tree or suggesting test names without a player.
+// not while building the commands or suggesting test names without a player.
 _argument_specs() -> [
     ['advancement', 'minecraft:story/root', _() -> 'story/root'],
     ['anchor', 'eyes', _() -> 'EYES'],
@@ -53,17 +59,47 @@ _argument_specs() -> [
     ['yaw', '450', _() -> 90]
 ];
 
-argument_types() -> map(_argument_specs(), _:0);
+// read as soon as it's defined, so after the specs
+__config() -> (
+    commands = {};
+    for(_argument_specs(),
+        put(commands, _:0 + ' <value_' + _:0 + '>', '_argument_echo')
+    );
+    {
+        'scope' -> 'global',
+        'command_permission' -> 'ops',
+        'commands' -> commands
+    }
+);
 
-argument_echo(value) -> (
-    global_argument_result = [type(value), value];
+// runs in the app loaded from this file, passing the parsed value to the tests that run the command
+_argument_echo(value) -> (
+    signal_event('scarpet_tests_argument', null, [type(value), value]);
     print(value);
     1
 );
 
+// loads this file as an app for the cases run in the current tick, and unloads it on the next one
+_argument_app() -> (
+    if(global_argument_app, return());
+    handle_event('scarpet_tests_argument', _(result) -> global_argument_result = result);
+    run('script load tests_arguments');
+    if((system_info('app_list') ~ 'tests_arguments') == null,
+        handle_event('scarpet_tests_argument', null);
+        throw('Unable to load tests_arguments as an app')
+    );
+    global_argument_app = true;
+    schedule(1, _() -> (
+        global_argument_app = false;
+        handle_event('scarpet_tests_argument', null);
+        run('script unload tests_arguments')
+    ))
+);
+
 _argument_check(kind, input, expected) -> (
+    _argument_app();
     global_argument_result = null;
-    result = run('tests argument ' + kind + ' ' + input);
+    result = run('tests_arguments ' + kind + ' ' + input);
     expected_result = [type(expected), expected];
     ok = result != null && result:0 == 1 && result:2 == null &&
         global_argument_result == expected_result;
@@ -90,8 +126,9 @@ _argument_case(kind, input, expected) -> (
 );
 
 _argument_particle_roundtrip(name, input, expected_options) -> (
+    _argument_app();
     global_argument_result = null;
-    result = run('tests argument particle ' + input);
+    result = run('tests_arguments particle ' + input);
     ok = result != null && result:0 == 1 && result:2 == null &&
         global_argument_result != null && global_argument_result:0 == 'string';
     if(ok,
