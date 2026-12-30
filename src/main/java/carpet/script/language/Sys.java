@@ -12,6 +12,7 @@ import carpet.script.value.ListValue;
 import carpet.script.value.MapValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
+import carpet.script.value.StyledTextValue;
 import carpet.script.value.Value;
 import com.sun.management.OperatingSystemMXBean;
 
@@ -407,7 +408,7 @@ public class Sys
         // placeholder since we override that in implementations
         expression.addImpureUnaryFunction("print", v ->
         {
-            System.out.println(v.getString());
+            System.out.println(StyledTextValue.displayed(v));
             return v; // pass through for variables
         });
 

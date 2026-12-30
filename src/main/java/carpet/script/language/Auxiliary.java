@@ -8,6 +8,7 @@ import carpet.script.utils.ScarpetJsonDeserializer;
 import carpet.script.value.BooleanValue;
 import carpet.script.value.ListValue;
 import carpet.script.value.StringValue;
+import carpet.script.value.StyledTextValue;
 import carpet.script.value.Value;
 import com.google.gson.JsonElement;
 
@@ -53,6 +54,19 @@ public class Auxiliary
             }
 
             return res; // pass through for variables
+        });
+
+        // in game, this makes Minecraft text components, outside of it, text that shows its styles on a terminal
+        expression.addFunction("format", values -> {
+            if (values.isEmpty())
+            {
+                throw new InternalExpressionException("'format' requires at least one component");
+            }
+            if (values.get(0) instanceof final ListValue list && values.size() == 1)
+            {
+                values = list.getItems();
+            }
+            return StyledTextValue.compose(values.stream().map(Value::getString).toList());
         });
 
         // nbt files hold data of Minecraft, so the host takes care of them, and outside of the game it can't

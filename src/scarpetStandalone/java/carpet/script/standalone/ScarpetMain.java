@@ -15,6 +15,7 @@ import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
+import carpet.script.value.StyledTextValue;
 import carpet.script.value.Value;
 
 import org.jspecify.annotations.Nullable;
@@ -333,7 +334,7 @@ public final class ScarpetMain
     {
         if (!options.quiet && !result.isNull())
         {
-            out.println(result.getString());
+            out.println(StyledTextValue.displayed(result));
         }
     }
 

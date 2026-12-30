@@ -310,6 +310,20 @@ language_tests() -> [
         print('scarpet language test') == 'scarpet language test'],
     ['logger passes the logged value through', _() ->
         logger('debug', 'scarpet language test') == 'scarpet language test'],
+    ['format text and list components', _() ->
+        type(format('r Hello')) == 'text' &&
+            str(format(['r Hello', 'g World'])) == 'HelloWorld'
+    ],
+    ['format decorators add no text, leading whitespace is white text', _() ->
+        str(format('rb Error: ', '^g a hover text', '?/suggestion', 'w stuff')) == 'Error: stuff' &&
+            str(format(' plain', 'gi  text', '')) == 'plain text'
+    ],
+    ['formatted text stays text when added to strings', _() -> (
+        text = format('rb Error: ', 'w stuff');
+        type(text + '!') == 'text' && str(text + '!') == 'Error: stuff!' &&
+            type('> ' + text) == 'text' && str('> ' + text) == '> Error: stuff' &&
+            format('r Hello') == 'Hello'
+    )],
     ['base64 encoding and UTF-8 round trip', _() ->
         encode_b64('Hi') == 'SGk=' &&
             decode_b64('SGk=') == 'Hi' &&

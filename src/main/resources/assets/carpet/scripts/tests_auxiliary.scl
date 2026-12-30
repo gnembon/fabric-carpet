@@ -166,15 +166,10 @@ auxiliary_tests(p, origin) -> (
             ok
         )],
 
-        ['format text and list components', _() ->
-            type(format('r Hello')) == 'text' &&
-                str(format(['r Hello', 'g World'])) == 'HelloWorld'
-        ],
         ['item_display_name', _() -> type(item_display_name('stone')) == 'text' &&
             length(str(item_display_name('stone'))) > 0],
         ['print to the invoking player', _(outer(p)) ->
             print(p, '[tests] print() delivered') == '[tests] print() delivered'],
-        ['logger passthrough', _() -> logger('debug', 'scarpet auxiliary tests') == 'scarpet auxiliary tests'],
         ['display_title actionbar and clear', _(outer(p)) -> (
             result = display_title(p, 'actionbar', 'Scarpet tests');
             display_title(p, 'clear');
