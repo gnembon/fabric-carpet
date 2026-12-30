@@ -334,9 +334,9 @@ public class Sys
         });
 
         // placeholder since we override that in implementations
-        expression.addUnaryFunction("print", v ->
+        expression.addImpureUnaryFunction("print", v ->
         {
-            ScriptHost.LOGGER.info("{}", v.getString());
+            System.out.println(v.getString());
             return v; // pass through for variables
         });
 
