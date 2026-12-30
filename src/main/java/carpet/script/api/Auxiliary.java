@@ -79,8 +79,6 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.io.file.PathUtils;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 
 import org.jspecify.annotations.Nullable;
@@ -113,7 +111,6 @@ public class Auxiliary
 {
     public static final String MARKER_STRING = "__scarpet_marker";
     private static final Map<String, SoundSource> mixerMap = Arrays.stream(SoundSource.values()).collect(Collectors.toMap(SoundSource::getName, k -> k));
-    public static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().registerTypeAdapter(Value.class, new ScarpetJsonDeserializer()).create();
 
     @Deprecated
     public static String recognizeResource(Value value, boolean isFloder)
@@ -951,7 +948,7 @@ public class Auxiliary
             {
                 JsonElement json;
                 json = ((CarpetScriptHost) c.host).readJsonFile(fdesc);
-                Value parsedJson = GSON.fromJson(json, Value.class);
+                Value parsedJson = ScarpetJsonDeserializer.GSON.fromJson(json, Value.class);
                 return parsedJson == null ? Value.NULL : parsedJson;
             }
             else
@@ -983,7 +980,7 @@ public class Auxiliary
             }
             else if (fdesc.type == FileArgument.Type.JSON)
             {
-                List<String> data = Collections.singletonList(GSON.toJson(lv.get(2).toJson()));
+                List<String> data = Collections.singletonList(ScarpetJsonDeserializer.GSON.toJson(lv.get(2).toJson()));
                 ((CarpetScriptHost) c.host).removeResourceFile(fdesc);
                 success = ((CarpetScriptHost) c.host).appendLogFile(fdesc, data);
             }
@@ -1247,7 +1244,7 @@ public class Auxiliary
         {
             throw new InternalExpressionException("Cannot interpret " + output.getPrettyString() + " as a json object");
         }
-        String string = GSON.toJson(element);
+        String string = ScarpetJsonDeserializer.GSON.toJson(element);
         Files.createDirectories(path.getParent());
         BufferedWriter bufferedWriter = Files.newBufferedWriter(path);
         Throwable incident = null;

@@ -3,10 +3,10 @@ package carpet.script.language;
 import carpet.script.Context;
 import carpet.script.Expression;
 import carpet.script.LazyValue;
-import carpet.script.api.Auxiliary;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
+import carpet.script.utils.ScarpetJsonDeserializer;
 import carpet.script.value.BooleanValue;
 import carpet.script.value.ContainerValueInterface;
 import carpet.script.value.LContainerValue;
@@ -387,7 +387,7 @@ public class DataStructures
             Value v = lv.get(0);
             try
             {
-                return Auxiliary.GSON.fromJson(v.getString(), Value.class);
+                return ScarpetJsonDeserializer.GSON.fromJson(v.getString(), Value.class);
             }
             catch (JsonParseException jpe)
             {

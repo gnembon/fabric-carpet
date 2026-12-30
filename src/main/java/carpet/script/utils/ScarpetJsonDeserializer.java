@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
@@ -22,6 +24,10 @@ import carpet.script.value.Value;
 
 public class ScarpetJsonDeserializer implements JsonDeserializer<Value>
 {
+    /**
+     * Gson used for scarpet JSON handling, able to decode JSON straight into scarpet {@link Value}s
+     */
+    public static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().registerTypeAdapter(Value.class, new ScarpetJsonDeserializer()).create();
 
     @Override
     public Value deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException
