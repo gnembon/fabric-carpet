@@ -30,8 +30,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import org.jspecify.annotations.Nullable;
 import java.io.IOException;
@@ -57,8 +55,6 @@ import static carpet.script.CarpetEventServer.Event.PLAYER_DISCONNECTS;
 
 public class CarpetScriptServer extends ScriptServer
 {
-    //make static for now, but will change that later:
-    public static final Logger LOG = LoggerFactory.getLogger("Scarpet");
     public final MinecraftServer server;
     public CarpetScriptHost globalHost;
     public Map<String, CarpetScriptHost> modules;

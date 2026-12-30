@@ -1,6 +1,6 @@
 package carpet.script.value;
 
-import carpet.script.CarpetScriptServer;
+import carpet.script.ScriptServer;
 import carpet.script.Context;
 import carpet.script.Expression;
 import carpet.script.Fluff;
@@ -198,7 +198,7 @@ public class FunctionValue extends Value implements Fluff.ILazyFunction
             Value param = lv.evalValue(c, Context.NONE);
             if (param instanceof FunctionUnpackedArgumentsValue)
             {
-                CarpetScriptServer.LOG.error("How did we get here?");
+                ScriptServer.LOG.error("How did we get here?");
                 params.addAll(((ListValue) param).getItems());
             }
             else

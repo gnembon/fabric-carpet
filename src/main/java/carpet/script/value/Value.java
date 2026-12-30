@@ -1,6 +1,6 @@
 package carpet.script.value;
 
-import carpet.script.CarpetScriptServer;
+import carpet.script.ScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
@@ -47,7 +47,7 @@ public abstract class Value implements Comparable<Value>, Cloneable
         catch (CloneNotSupportedException e)
         {
             // should not happen
-            CarpetScriptServer.LOG.error("Failed to clone variable", e);
+            ScriptServer.LOG.error("Failed to clone variable", e);
             throw new InternalExpressionException("Variable of type " + getTypeString() + " is not cloneable. Tell gnembon about it, this shoudn't happen");
         }
         copy.boundVariable = value;

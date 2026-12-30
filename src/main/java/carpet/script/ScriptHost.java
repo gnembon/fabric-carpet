@@ -522,7 +522,7 @@ public abstract class ScriptHost
                             // Wait a while for tasks to respond to being cancelled
                             if (!e.awaitTermination(1500, TimeUnit.MILLISECONDS))
                             {
-                                CarpetScriptServer.LOG.error("Failed to stop app's thread");
+                                ScriptServer.LOG.error("Failed to stop app's thread");
                             }
                         }
                     }

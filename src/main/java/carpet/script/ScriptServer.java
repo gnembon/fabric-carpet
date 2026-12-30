@@ -6,9 +6,15 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import carpet.script.value.Value;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 // WIP
 public abstract class ScriptServer
 {
+    //make static for now, but will change that later:
+    public static final Logger LOG = LoggerFactory.getLogger("Scarpet");
+
     public final Map<Value, Value> systemGlobals = new ConcurrentHashMap<>();
 
     public abstract Path resolveResource(String suffix);

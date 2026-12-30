@@ -502,7 +502,7 @@ public class Expression
             return exc;
         }
         // unexpected really - should be caught earlier and converted to InternalExpressionException
-        CarpetScriptServer.LOG.error("Unexpected exception while running Scarpet code", exc);
+        ScriptServer.LOG.error("Unexpected exception while running Scarpet code", exc);
         return new ExpressionException(c, e, token, "Internal error (please report this issue to Carpet) while evaluating: " + exc);
     }
 
