@@ -100,6 +100,16 @@ tasks.register('scarpetStandaloneJar', Jar) {
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+// The jar's name changes with the version, so tools that run it, like the scarpet_standalone_interactive
+// IntelliJ run configuration in .idea_runs, use this copy, at a path that doesn't change
+tasks.register('installScarpetStandalone', Sync) {
+	group = 'scarpet'
+	description = 'Installs the standalone scarpet interpreter as build/install/scarpet-standalone/scarpet-standalone.jar'
+	from tasks.named('scarpetStandaloneJar')
+	rename { 'scarpet-standalone.jar' }
+	into layout.buildDirectory.dir('install/scarpet-standalone')
+}
+
 tasks.register('testScarpetStandalone', JavaExec) {
 	group = 'verification'
 	description = 'Runs the scarpet tests that don\'t need Minecraft with the standalone scarpet interpreter'

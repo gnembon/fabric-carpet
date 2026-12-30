@@ -20,17 +20,19 @@ final class CommandLine
     static final String HELP = """
             Usage: scarpet [OPTIONS] [SCRIPT | -] [ARGS...]
                    scarpet [OPTIONS] -e EXPR
+                   scarpet [OPTIONS] -i [SCRIPT] [ARGS...]
 
             Runs scarpet code outside of Minecraft, with the core language only: there are
             no worlds, players, blocks, events or other in-game functions.
 
             SCRIPT is a .sc app or a .scl library. Its top-level code runs first, as
-            /script load does in game. Use - or leave SCRIPT out (when there's no -e) to
-            read it from standard input, so `scarpet app.sc` and `scarpet < app.sc` are the same.
+            /script load does in game. Use - or leave SCRIPT out (when there's no -e or -i)
+            to read it from standard input, so `scarpet app.sc` and `scarpet < app.sc` are the same.
             The first argument that isn't an option is always SCRIPT, so with ARGS use -
             to read the script from standard input.
 
-            Actions (at most one; default: run SCRIPT):
+            Actions (at most one of -e, --invoke and --globals, then -i if given;
+            default: run SCRIPT):
               -e, --execute EXPR      Evaluate EXPR and print its result. With SCRIPT, EXPR
                                       runs inside the loaded app, like /script in <app> run.
                                       Without SCRIPT it runs on its own, like /script run.
@@ -40,6 +42,14 @@ final class CommandLine
                   --globals           Load SCRIPT and list its functions, with where they are
                                       defined, and its global_ variables, like /script globals.
                   --all               With --globals, also list __hidden functions.
+              -i, --interactive       Then, read code from a prompt and run it inside the app
+                                      entry by entry, printing results, like /script run.
+                                      Variables keep their values between entries, and an
+                                      entry continues on the next line while it has unclosed
+                                      brackets or strings. Errors are reported, without
+                                      ending the session; exit() or the end of input
+                                      (Ctrl+D, or Ctrl+Z then Enter on Windows) leaves.
+                                      Prompts go to stderr.
 
             Inspection:
               -x, --explain[=STYLE]   Show how the code compiles instead of running it, like
@@ -58,7 +68,7 @@ final class CommandLine
                                       current directory when SCRIPT comes from stdin.
                   --debug             Capture Java stack traces of scarpet errors and print
                                       them when the run fails.
-              -q, --quiet             Don't print the result of -e or --invoke.
+              -q, --quiet             Don't print results of -e, --invoke or prompt entries.
               -h, --help              Show this help and exit.
                   --version           Show the version and exit.
                   --                  Stop reading options; the rest are ARGS (use this
@@ -90,6 +100,8 @@ final class CommandLine
               scarpet mylib.scl --globals
               scarpet -x=optimized -e "x = 2 + 3; x * 4"
               scarpet app.sc -x --invoke main
+              scarpet -i
+              scarpet -i mylib.scl
             """;
 
     @Nullable String execute;
@@ -98,6 +110,7 @@ final class CommandLine
     boolean all;
     boolean explain;
     @Nullable String explainStyle;
+    boolean interactive;
     Expression.LoadOverride loadMode = Expression.LoadOverride.DEFAULT;
     final List<Path> libraries = new ArrayList<>();
     boolean debug;
@@ -127,7 +140,7 @@ final class CommandLine
      */
     boolean scriptFromStdin()
     {
-        return "-".equals(script) || (script == null && execute == null);
+        return "-".equals(script) || (script == null && execute == null && !interactive);
     }
 
     static CommandLine parse(String[] args) throws UsageException
@@ -182,6 +195,7 @@ final class CommandLine
                     options.explain = true;
                     options.explainStyle = inlineValue;
                 }
+                case "-i", "--interactive" -> options.interactive = flag(name, inlineValue);
                 case "--globals" -> options.globals = flag(name, inlineValue);
                 case "--all" -> options.all = flag(name, inlineValue);
                 case "--debug" -> options.debug = flag(name, inlineValue);
@@ -212,6 +226,22 @@ final class CommandLine
         if (explain && globals)
         {
             throw new UsageException("--explain can't be used with --globals");
+        }
+        if (interactive)
+        {
+            if (explain)
+            {
+                throw new UsageException("--interactive can't be used with --explain");
+            }
+            // standard input is read for the prompt
+            if ("-".equals(script))
+            {
+                throw new UsageException("with --interactive, SCRIPT can't be read from standard input");
+            }
+            if (script == null && (invoke != null || globals))
+            {
+                throw new UsageException("with --interactive, --invoke and --globals need a SCRIPT file");
+            }
         }
         if (explainStyle != null)
         {

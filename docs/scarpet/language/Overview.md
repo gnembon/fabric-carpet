@@ -292,9 +292,13 @@ The interpreter is built from the carpet sources, with Java 25:
 </pre>
 
 This creates `build/libs/scarpet-&lt;version&gt;-standalone.jar`, which has everything it needs besides Java,
-so it can be copied anywhere. When working on scarpet itself, `./gradlew -q runScarpet --args="..."` runs it straight
-from the sources, with paths relative to the project folder, and `./gradlew testScarpetStandalone` runs the scarpet tests that
-don't need Minecraft with it, as part of `./gradlew check`.
+so it can be copied anywhere. `./gradlew installScarpetStandalone` also puts it at a path that doesn't change with the
+version, `build/install/scarpet-standalone/scarpet-standalone.jar`. When working on scarpet itself,
+`./gradlew -q runScarpet --args="..."` runs it straight from the sources, with paths relative to the project folder
+(Gradle forwards its output in its own order, so it doesn't suit the `-i` prompt), and `./gradlew testScarpetStandalone`
+runs the scarpet tests that don't need Minecraft with it, as part of `./gradlew check`. In IntelliJ IDEA, the
+`scarpet_standalone_interactive` run configuration from `.idea_runs` (copied to `.idea/runConfigurations`) builds the
+interpreter and opens its `-i` prompt in a terminal.
 
 ### Running scripts
 
@@ -316,12 +320,12 @@ for(global_args, print(greet(_)))
 </pre>
 
 <pre>
-> scarpet hello.sc Alice Bob
+$ scarpet hello.sc Alice Bob
 Hello Alice!
 Hello Bob!
 </pre>
 
-Without a script (and `-e`), or with `-` instead of it, the code is read from the standard input, so `scarpet < hello.sc`
+Without a script (and `-e` or `-i`), or with `-` instead of it, the code is read from the standard input, so `scarpet < hello.sc`
 works too. The interpreter also does what the `/script` command does in game:
 
 | Command line | In game | Does |
@@ -335,6 +339,24 @@ works too. The interpreter also does what the `/script` command does in game:
 
 Arguments of `--invoke` are read like `/script invoke` reads them: numbers, `'quoted strings'` (so they need quoting
 from the shell as well) or names of the app's global variables.
+
+With `-i` (or `--interactive`), the interpreter then opens a prompt, where code runs entry by entry inside the app, like
+with `/script run`, and their results are printed. Variables keep their values between entries, and an entry continues
+on the next line while it has unclosed brackets or strings. Errors don't end the session, `exit()` or the end of input
+(Ctrl+D, or Ctrl+Z and Enter on Windows) does. `scarpet -i` opens just the prompt, while with a script, like
+`scarpet -i hello.sc`, it opens after loading the script, with its functions and global variables at hand:
+
+<pre>
+$ scarpet -i hello.sc
+> greet('Alex')
+Hello Alex!
+> names = ['Ann',
+...   'Bob']
+[Ann, Bob]
+> map(names, greet(_))
+[Hello Ann!, Hello Bob!]
+> exit()
+</pre>
 
 Modules the script imports are looked up in its folder first, or in the current one when it comes from the standard input,
 and then in folders added with `-L <folder>`.

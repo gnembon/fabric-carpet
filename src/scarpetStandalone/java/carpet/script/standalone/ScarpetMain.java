@@ -19,9 +19,13 @@ import carpet.script.value.Value;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.BufferedReader;
+import java.io.Console;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -122,26 +126,9 @@ public final class ScarpetMain
         {
             return exitStatus(exit.value());
         }
-        catch (ExpressionException e)
+        catch (ExpressionException | ArithmeticException | StackOverflowError e)
         {
-            err.println(e.getMessage());
-            for (FunctionValue function : e.stack)
-            {
-                Token token = function.getToken();
-                err.println("  ... in " + function.fullName() + " /" + (token.lineno + 1) + ":" + (token.linepos + 1));
-            }
-            printDebugTrace(options, e);
-            return SCRIPT_ERROR;
-        }
-        catch (ArithmeticException e)
-        {
-            err.println("Math doesn't compute... " + e.getMessage());
-            printDebugTrace(options, e);
-            return SCRIPT_ERROR;
-        }
-        catch (StackOverflowError e)
-        {
-            err.println("Your thoughts are too deep");
+            reportError(options, e);
             return SCRIPT_ERROR;
         }
         finally
@@ -157,25 +144,154 @@ public final class ScarpetMain
             printTokens(explain(options, host, main));
             return SUCCESS;
         }
-        if (main != null)
+        try
         {
-            host.root = host.load(main);
+            if (main != null)
+            {
+                host.root = host.load(main);
+            }
+            if (options.execute != null)
+            {
+                Expression expression = new Expression(options.execute);
+                expression.asAModule(main);
+                printResult(options, host.execute(expression).getLeft());
+            }
+            else if (options.invoke != null)
+            {
+                printResult(options, invoke(host, options.invoke, options.arguments));
+            }
+            else if (options.globals)
+            {
+                printGlobals(host, main, options.all);
+            }
         }
-        if (options.execute != null)
+        catch (ExpressionException | ArithmeticException | StackOverflowError e)
         {
-            Expression expression = new Expression(options.execute);
+            if (!options.interactive)
+            {
+                throw e;
+            }
+            // like with python -i, the prompt still opens, e.g. to look into what went wrong
+            reportError(options, e);
+        }
+        return options.interactive ? interact(options, host, main) : SUCCESS;
+    }
+
+    /**
+     * Reads code from a prompt and runs it inside the app, entry by entry, until {@code exit()} or the end of the input
+     */
+    private int interact(CommandLine options, ScriptHost host, @Nullable Module main)
+    {
+        BufferedReader reader = new BufferedReader(new InputStreamReader(in, promptCharset()));
+        // shared by all entries, so that their variables keep their values
+        Context context = new Context(host);
+        StringBuilder entry = new StringBuilder();
+        while (true)
+        {
+            // like python, prompts go to stderr, so that stdout carries just what the code prints
+            err.print(entry.isEmpty() ? "> " : "... ");
+            err.flush();
+            String line;
+            try
+            {
+                line = reader.readLine();
+            }
+            catch (IOException e)
+            {
+                err.println("scarpet: can't read standard input: " + e.getMessage());
+                return USAGE_ERROR;
+            }
+            if (line == null)
+            {
+                err.println();
+                return SUCCESS;
+            }
+            entry.append(line).append('\n');
+            if (isIncomplete(entry))
+            {
+                continue;
+            }
+            String code = entry.toString();
+            entry.setLength(0);
+            if (code.isBlank())
+            {
+                continue;
+            }
+            Expression expression = new Expression(code);
             expression.asAModule(main);
-            printResult(options, host.execute(expression).getLeft());
+            expression.asATextSource();
+            try
+            {
+                printResult(options, host.execute(expression, context).getLeft());
+            }
+            catch (ExitStatement exit)
+            {
+                return exitStatus(exit.value());
+            }
+            catch (ExpressionException | ArithmeticException | StackOverflowError e)
+            {
+                reportError(options, e);
+            }
         }
-        else if (options.invoke != null)
+    }
+
+    /**
+     * Typed at a terminal, input comes in its encoding, which isn't UTF-8 everywhere, e.g. on Windows.
+     * Otherwise it's read as UTF-8, like scripts are.
+     */
+    private Charset promptCharset()
+    {
+        Console console = System.console();
+        if (in == System.in && console != null && console.isTerminal())
         {
-            printResult(options, invoke(host, options.invoke, options.arguments));
+            return Charset.forName(System.getProperty("stdin.encoding", "UTF-8"), console.charset());
         }
-        else if (options.globals)
+        return StandardCharsets.UTF_8;
+    }
+
+    /**
+     * @return whether code has unclosed brackets or strings, so that the entry continues on the next line
+     */
+    private static boolean isIncomplete(CharSequence code)
+    {
+        int depth = 0;
+        boolean inString = false;
+        for (int i = 0; i < code.length(); i++)
         {
-            printGlobals(host, main, options.all);
+            char ch = code.charAt(i);
+            if (inString)
+            {
+                if (ch == '\\')
+                {
+                    i++;
+                }
+                else if (ch == '\'')
+                {
+                    inString = false;
+                }
+            }
+            else if (ch == '\'')
+            {
+                inString = true;
+            }
+            else if (ch == '/' && i + 1 < code.length() && code.charAt(i + 1) == '/')
+            {
+                // comments last until the end of the line
+                while (i < code.length() && code.charAt(i) != '\n')
+                {
+                    i++;
+                }
+            }
+            else if ("([{".indexOf(ch) >= 0)
+            {
+                depth++;
+            }
+            else if (")]}".indexOf(ch) >= 0)
+            {
+                depth--;
+            }
         }
-        return SUCCESS;
+        return inString || depth > 0;
     }
 
     private static List<Token> explain(CommandLine options, ScriptHost host, @Nullable Module main)
@@ -306,6 +422,30 @@ public final class ScarpetMain
         }
         err.println(value.getString());
         return SCRIPT_ERROR;
+    }
+
+    private void reportError(CommandLine options, Throwable error)
+    {
+        if (error instanceof ExpressionException e)
+        {
+            err.println(e.getMessage());
+            for (FunctionValue function : e.stack)
+            {
+                Token token = function.getToken();
+                err.println("  ... in " + function.fullName() + " /" + (token.lineno + 1) + ":" + (token.linepos + 1));
+            }
+            printDebugTrace(options, e);
+        }
+        else if (error instanceof ArithmeticException e)
+        {
+            err.println("Math doesn't compute... " + e.getMessage());
+            printDebugTrace(options, e);
+        }
+        else
+        {
+            // a StackOverflowError, its trace would be too long to show
+            err.println("Your thoughts are too deep");
+        }
     }
 
     private void printDebugTrace(CommandLine options, Throwable e)

@@ -283,7 +283,16 @@ public class ScriptHost
      */
     public Pair<Value, Expression.ExpressionNode> execute(Expression expression)
     {
-        return expression.executeUntilExit(new Context(this), loadOverrides);
+        return execute(expression, new Context(this));
+    }
+
+    /**
+     * Runs code in this host like {@link #execute(Expression)}, in a given context, e.g. one shared by several pieces
+     * of code, so that variables set by one keep their values for the next ones
+     */
+    public Pair<Value, Expression.ExpressionNode> execute(Expression expression, Context context)
+    {
+        return expression.executeUntilExit(context, loadOverrides);
     }
 
     public @Nullable FunctionValue getFunction(String name)
