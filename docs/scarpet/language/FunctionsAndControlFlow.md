@@ -239,6 +239,18 @@ returns everywhere, but it would often lead to a messy code.
 
 It terminates entire program passing `expr` as the result of the program execution, or null if omitted.
 
+When running scripts outside of Minecraft, with the standalone scarpet interpreter (see
+[Running scarpet outside of Minecraft](/docs/scarpet/language/Overview.md#running-scarpet-outside-of-minecraft)),
+the program is the whole run of the interpreter, and `expr` sets its exit status, like in Python:
+
+| `expr` | Exit status |
+|---|---|
+| omitted or `null` | `0`, a success |
+| a number | that number, rounded down, e.g. `exit(3)` exits with `3`. Booleans count as numbers, so `exit(true)` exits with `1`. Keep it between `0` and `255` to work the same on all systems |
+| any other value | `1`, after printing the value to the standard error, e.g. `exit('usage: tool.sc FILE')` |
+
+Called in a `task()`, `exit()` only ends that task, with `expr` as its result.
+
 ### `try(expr)` `try(expr, user_catch_expr)` `try(expr, type, catch_expr, type?, catch_expr?, ...)`
 
 `try` evaluates expression, allowing capturing exceptions that would be thrown inside `expr` statement. The exceptions can be

@@ -1,5 +1,6 @@
 package carpet.script;
 
+import carpet.script.exception.ExitStatement;
 import carpet.script.exception.ExpressionException;
 import carpet.script.exception.IntegrityException;
 import carpet.script.exception.InternalExpressionException;
@@ -264,6 +265,7 @@ public class ScriptHost
      * Runs the top level code of a module in this host, defining its functions and global variables
      *
      * @return the root of the parse tree of the module
+     * @throws ExitStatement if the code calls {@code exit()}, see {@link #execute(Expression)}
      */
     public Expression.ExpressionNode load(Module module)
     {
@@ -277,10 +279,11 @@ public class ScriptHost
      * Runs code in this host, compiled in the mode the host was loaded with
      *
      * @return the result of the code and the root of its parse tree
+     * @throws ExitStatement if the code calls {@code exit()}, which ends the whole program, with the value passed to it
      */
     public Pair<Value, Expression.ExpressionNode> execute(Expression expression)
     {
-        return expression.executeAndEvaluate(new Context(this), false, loadOverrides, null);
+        return expression.executeUntilExit(new Context(this), loadOverrides);
     }
 
     public @Nullable FunctionValue getFunction(String name)
@@ -294,6 +297,7 @@ public class ScriptHost
      *
      * @param leading values passed before the ones read from {@code arguments}
      * @throws InternalExpressionException if there's no such function, or the arguments don't fit it, before it runs
+     * @throws ExitStatement if the function calls {@code exit()}, see {@link #execute(Expression)}
      */
     public Value invoke(Context context, String call, List<LazyValue> leading, String arguments)
     {
@@ -306,7 +310,7 @@ public class ScriptHost
         argv.addAll(parseCallArguments(arguments));
         checkCallArguments(call, function, argv);
         assertAppIntegrity(function.getModule());
-        return function.getExpression().evaluatePartial(
+        return function.getExpression().evaluateUntilExit(
                 () -> function.lazyEval(context, Context.VOID, function.getExpression(), function.getToken(), argv),
                 context,
                 Context.VOID

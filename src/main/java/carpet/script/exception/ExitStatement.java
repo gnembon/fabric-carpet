@@ -14,4 +14,12 @@ public class ExitStatement extends StacklessRuntimeException
         super(scriptServer, null);
         retval = value;
     }
+
+    /**
+     * @return the value passed to {@code exit()}, as the result of the program it ended
+     */
+    public Value value()
+    {
+        return retval == null ? Value.NULL : retval;
+    }
 }

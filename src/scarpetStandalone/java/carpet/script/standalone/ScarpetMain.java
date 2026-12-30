@@ -8,10 +8,12 @@ import carpet.script.Module;
 import carpet.script.ScriptHost;
 import carpet.script.ScriptServer;
 import carpet.script.Token;
+import carpet.script.exception.ExitStatement;
 import carpet.script.exception.ExpressionException;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
+import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 
@@ -115,6 +117,10 @@ public final class ScarpetMain
         catch (CommandLine.UsageException e)
         {
             return usageError(e.getMessage());
+        }
+        catch (ExitStatement exit)
+        {
+            return exitStatus(exit.value());
         }
         catch (ExpressionException e)
         {
@@ -284,6 +290,24 @@ public final class ScarpetMain
             line.setLength(0);
         }
     }
+    /**
+     * Like in Python, exit() ends the run with a status: none or null for success, a number for that status,
+     * and other values are reported as an error
+     */
+    private int exitStatus(Value value)
+    {
+        if (value.isNull())
+        {
+            return SUCCESS;
+        }
+        if (value instanceof NumericValue number)
+        {
+            return (int) number.getLong();
+        }
+        err.println(value.getString());
+        return SCRIPT_ERROR;
+    }
+
     private void printDebugTrace(CommandLine options, Throwable e)
     {
         if (options.debug)

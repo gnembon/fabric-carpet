@@ -8,6 +8,7 @@ import carpet.script.argument.FunctionArgument;
 import carpet.script.command.CommandArgument;
 import carpet.script.command.CommandToken;
 import carpet.script.exception.CarpetExpressionException;
+import carpet.script.exception.ExitStatement;
 import carpet.script.exception.ExpressionException;
 import carpet.script.exception.IntegrityException;
 import carpet.script.exception.InternalExpressionException;
@@ -789,6 +790,11 @@ public class CarpetScriptHost extends ScriptHost
             // TODO: this is just for now - invoke would be able to invoke other hosts scripts
             Context context = new CarpetContext(this, source);
             return scriptServer().events.handleEvents.getWhileDisabled(() -> invoke(context, call, leading, arg));
+        }
+        catch (ExitStatement exit)
+        {
+            // in game, exit() only ends the call, with its value as the result
+            return exit.value();
         }
         catch (InternalExpressionException e)
         {

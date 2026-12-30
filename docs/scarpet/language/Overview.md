@@ -341,7 +341,9 @@ and then in folders added with `-L <folder>`.
 
 `print()` writes to the standard output, and errors, with the code snippet where they happened, to the standard error.
 The interpreter exits with status `0` on success, `1` when the code fails to compile or run, and `2` when it's used wrongly or
-can't read the script. `scarpet --help` lists all its options.
+can't read the script. Code can also end the run early with `exit()`, and the value passed to it sets the exit status,
+see [`exit(expr?)`](/docs/scarpet/language/FunctionsAndControlFlow.md#exitexpr).
+`scarpet --help` lists all its options.
 
 ## Scarpet preprocessor
 

@@ -1041,6 +1041,22 @@ public class Expression
 
     public Pair<Value, ExpressionNode> executeAndEvaluate(Context c, boolean optimize, LoadOverride override, @Nullable Consumer<String> logger)
     {
+        compile(c, optimize, override, logger);
+        return Pair.of(evaluatePartial(() -> ast, c, Context.Type.NONE), root);
+    }
+
+    /**
+     * Runs the code like {@link #executeAndEvaluate} does, except that {@code exit()} isn't handled here: it ends the whole
+     * program by throwing the {@link ExitStatement} further, for the one running the program to handle
+     */
+    Pair<Value, ExpressionNode> executeUntilExit(Context c, LoadOverride override)
+    {
+        compile(c, false, override, null);
+        return Pair.of(evaluateUntilExit(() -> ast, c, Context.Type.NONE), root);
+    }
+
+    private void compile(Context c, boolean optimize, LoadOverride override, @Nullable Consumer<String> logger)
+    {
         if (ast == null)
         {
             boolean functions = false;
@@ -1053,10 +1069,25 @@ public class Expression
             ast = ret.getRight();
             root = ret.getLeft();
         }
-        return Pair.of(evaluatePartial(() -> ast, c, Context.Type.NONE), root);
     }
 
     public Value evaluatePartial(Supplier<LazyValue> exprProvider, Context c, Context.Type expectedType)
+    {
+        try
+        {
+            return evaluateUntilExit(exprProvider, c, expectedType);
+        }
+        catch (ExitStatement exit)
+        {
+            return exit.value();
+        }
+    }
+
+    /**
+     * Evaluates code like {@link #evaluatePartial} does, except that {@code exit()} isn't handled here,
+     * see {@link #executeUntilExit}
+     */
+    Value evaluateUntilExit(Supplier<LazyValue> exprProvider, Context c, Context.Type expectedType)
     {
         try
         {
@@ -1065,10 +1096,6 @@ public class Expression
         catch (ContinueStatement | BreakStatement | ReturnStatement exc)
         {
             throw new ExpressionException(c, this, "Control flow functions, like continue, break or return, should only be used in loops, and functions respectively.");
-        }
-        catch (ExitStatement exit)
-        {
-            return exit.retval == null ? Value.NULL : exit.retval;
         }
         catch (StackOverflowError ignored)
         {

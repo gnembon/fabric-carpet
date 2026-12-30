@@ -75,6 +75,9 @@ final class CommandLine
               0  success
               1  scarpet error while compiling or running
               2  invalid usage, or SCRIPT can't be read
+              exit() ends the run early, like in Python: exit() or exit(null) with status 0,
+              exit(n) with status n, and exit(value) prints any other value to stderr, with
+              status 1. Called in a task(), exit() only ends that task.
 
             Examples:
               scarpet -e "reduce(range(10), _a + _, 0)"
