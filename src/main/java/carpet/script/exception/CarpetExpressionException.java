@@ -1,8 +1,10 @@
 package carpet.script.exception;
 
-import carpet.script.ScriptServer;
+import carpet.script.core.ScriptServer;
+import carpet.script.core.exception.ResolvedException;
+import carpet.script.core.exception.StacklessRuntimeException;
 import carpet.script.external.Carpet;
-import carpet.script.value.FunctionValue;
+import carpet.script.core.value.FunctionValue;
 
 import java.util.List;
 

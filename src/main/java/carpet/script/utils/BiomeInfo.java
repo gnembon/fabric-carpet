@@ -1,10 +1,10 @@
 package carpet.script.utils;
 
 import carpet.script.external.Vanilla;
-import carpet.script.value.ListValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import carpet.script.value.ValueConversions;
 
 import java.util.HashMap;

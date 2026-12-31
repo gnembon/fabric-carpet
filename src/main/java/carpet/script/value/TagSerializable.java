@@ -1,5 +1,6 @@
 package carpet.script.value;
 
+import carpet.script.core.value.Value;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.Tag;
 

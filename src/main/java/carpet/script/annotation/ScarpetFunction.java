@@ -8,9 +8,9 @@ import java.util.Optional;
 import static java.lang.annotation.ElementType.METHOD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
-import carpet.script.Context;
-import carpet.script.LazyValue;
-import carpet.script.value.Value;
+import carpet.script.core.Context;
+import carpet.script.core.LazyValue;
+import carpet.script.core.value.Value;
 
 /**
  * <p>Defines a method that can be used as a function in the Scarpet language.</p>

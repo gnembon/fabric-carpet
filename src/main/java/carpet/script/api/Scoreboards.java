@@ -1,19 +1,19 @@
 package carpet.script.api;
 
 import carpet.script.CarpetContext;
-import carpet.script.Expression;
-import carpet.script.exception.InternalExpressionException;
-import carpet.script.exception.ThrowStatement;
-import carpet.script.exception.Throwables;
+import carpet.script.core.Expression;
+import carpet.script.core.exception.InternalExpressionException;
+import carpet.script.core.exception.ThrowStatement;
+import carpet.script.core.exception.Throwables;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.InputValidator;
-import carpet.script.value.BooleanValue;
+import carpet.script.core.value.BooleanValue;
 import carpet.script.value.EntityValue;
-import carpet.script.value.ListValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.StringValue;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
 import carpet.script.value.FormattedTextValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.Value;
 import com.google.common.collect.Lists;
 
 import java.util.ArrayList;

@@ -12,13 +12,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
 
-import carpet.script.Context;
-import carpet.script.value.BooleanValue;
+import carpet.script.core.Context;
+import carpet.script.core.value.BooleanValue;
 import carpet.script.value.EntityValue;
 import carpet.script.value.FormattedTextValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;

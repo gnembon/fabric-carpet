@@ -6,8 +6,8 @@ import java.util.Iterator;
 import java.util.ListIterator;
 import java.util.Optional;
 
-import carpet.script.Context;
-import carpet.script.value.Value;
+import carpet.script.core.Context;
+import carpet.script.core.value.Value;
 
 import org.jspecify.annotations.Nullable;
 

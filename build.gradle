@@ -115,23 +115,33 @@ jar {
 	}
 }
 
-// Standalone scarpet interpreter: the core language running without Minecraft (or carpet).
-// It is compiled without Minecraft on the classpath, so Minecraft dependencies creeping into the core it uses fail the build.
-// Scarpet logs through SLF4J, to stderr here, with the tiny provider in src/scarpetStandalone (StderrLoggerProvider).
+// The scarpet core, the carpet.script.core packages: the language, without Minecraft. It's compiled here a second time on
+// its own, with just the libraries it uses, so that anything outside of it, like Minecraft, creeping into it fails the build.
+// The standalone scarpet interpreter in it, carpet.script.core.standalone, runs this core without Minecraft (or the rest of
+// carpet). Scarpet logs through SLF4J, to stderr there, with its tiny provider, StderrLoggerProvider.
 def scarpetStandaloneLibrary = { File file -> file.name ==~ /(gson|slf4j-api|jspecify)-\d.*\.jar/ }
-def scarpetMain = 'carpet.script.standalone.ScarpetMain'
+def scarpetCoreLibraries = files({ configurations.compileClasspath.filter(scarpetStandaloneLibrary) })
+def scarpetCoreRuntimeLibraries = files({ configurations.runtimeClasspath.filter(scarpetStandaloneLibrary) })
+def scarpetMain = 'carpet.script.core.standalone.ScarpetMain'
 
-sourceSets {
-	scarpetStandalone {
-		compileClasspath += sourceSets.main.output + files({ configurations.compileClasspath.filter(scarpetStandaloneLibrary) })
-		runtimeClasspath += sourceSets.main.output + files({ configurations.runtimeClasspath.filter(scarpetStandaloneLibrary) })
-	}
+def compileScarpetCore = tasks.register('compileScarpetCore', JavaCompile) {
+	description = 'Compiles the scarpet core, carpet.script.core, on its own, to check that it only uses what it may'
+	source = fileTree('src/main/java') { include 'carpet/script/core/**' }
+	classpath = scarpetCoreLibraries
+	options.annotationProcessorPath = files()
+	destinationDirectory = layout.buildDirectory.dir('classes/java/scarpetCore')
+}
+def scarpetCoreClasses = files(compileScarpetCore.flatMap { it.destinationDirectory })
+def scarpetStandaloneClasspath = scarpetCoreClasses + scarpetCoreRuntimeLibraries
+
+tasks.named('classes') {
+	dependsOn compileScarpetCore
 }
 
 tasks.register('runScarpet', JavaExec) {
 	group = 'scarpet'
 	description = 'Runs the standalone scarpet interpreter, pass its arguments with --args="..."'
-	classpath = sourceSets.scarpetStandalone.runtimeClasspath
+	classpath = scarpetStandaloneClasspath
 	mainClass = scarpetMain
 	standardInput = System.in
 }
@@ -144,11 +154,8 @@ tasks.register('scarpetStandaloneJar', Jar) {
 	manifest {
 		attributes 'Main-Class': scarpetMain, 'Implementation-Version': project.version, 'Multi-Release': 'true'
 	}
-	from sourceSets.scarpetStandalone.output
-	from(sourceSets.main.output.classesDirs) {
-		include 'carpet/script/**'
-	}
-	from({ configurations.runtimeClasspath.filter(scarpetStandaloneLibrary).collect { zipTree(it) } }) {
+	from scarpetCoreClasses
+	from({ scarpetCoreRuntimeLibraries.collect { zipTree(it) } }) {
 		exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', '**/module-info.class'
 	}
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -175,7 +182,7 @@ tasks.register('testScarpetStandalone', JavaExec) {
 	group = 'verification'
 	description = 'Runs the scarpet tests that don\'t need Minecraft with the standalone scarpet interpreter'
 	dependsOn 'prepareTestScarpetStandalone'
-	classpath = sourceSets.scarpetStandalone.runtimeClasspath
+	classpath = scarpetStandaloneClasspath
 	mainClass = scarpetMain
 	args '-q', layout.buildDirectory.file('scarpetStandaloneTests/tests.sc').get().asFile.absolutePath, '--invoke', 'run_vanilla_tests'
 }

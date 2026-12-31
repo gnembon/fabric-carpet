@@ -1,6 +1,8 @@
 package carpet.script.value;
 
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.exception.InternalExpressionException;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import com.mojang.serialization.DynamicOps;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.NbtOps;

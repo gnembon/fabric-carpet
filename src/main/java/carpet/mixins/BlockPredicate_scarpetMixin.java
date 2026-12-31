@@ -1,8 +1,8 @@
 package carpet.mixins;
 
 import carpet.fakes.BlockPredicateInterface;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import carpet.script.value.ValueConversions;
 import net.minecraft.tags.TagKey;
 import org.spongepowered.asm.mixin.Final;

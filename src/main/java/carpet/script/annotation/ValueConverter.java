@@ -10,9 +10,9 @@ import java.util.Optional;
 
 import org.apache.commons.lang3.ClassUtils;
 
-import carpet.script.Context;
+import carpet.script.core.Context;
 import carpet.script.annotation.Param.Params;
-import carpet.script.value.Value;
+import carpet.script.core.value.Value;
 
 import org.jspecify.annotations.Nullable;
 

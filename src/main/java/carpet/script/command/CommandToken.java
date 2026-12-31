@@ -1,7 +1,7 @@
 package carpet.script.command;
 
 import carpet.script.CarpetScriptHost;
-import carpet.script.value.FunctionValue;
+import carpet.script.core.value.FunctionValue;
 import com.google.common.collect.Lists;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;

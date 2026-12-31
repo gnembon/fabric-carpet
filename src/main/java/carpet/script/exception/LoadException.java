@@ -1,5 +1,7 @@
 package carpet.script.exception;
 
+import carpet.script.core.exception.ResolvedException;
+
 /**
  * A Scarpet exception that indicates that load of the app has failed.
  * <p>

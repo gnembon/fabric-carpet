@@ -1,12 +1,12 @@
 package carpet.script.api;
 
 import carpet.script.CarpetContext;
-import carpet.script.Expression;
-import carpet.script.exception.ExpressionException;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.Expression;
+import carpet.script.core.exception.ExpressionException;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.utils.ServerThread;
-import carpet.script.value.ThreadValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.ThreadValue;
+import carpet.script.core.value.Value;
 import net.minecraft.server.MinecraftServer;
 
 public class Threading

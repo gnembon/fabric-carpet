@@ -1,9 +1,10 @@
 package carpet.script.value;
 
 import carpet.script.CarpetContext;
-import carpet.script.exception.InternalExpressionException;
-import carpet.script.exception.ThrowStatement;
-import carpet.script.exception.Throwables;
+import carpet.script.core.exception.InternalExpressionException;
+import carpet.script.core.exception.ThrowStatement;
+import carpet.script.core.exception.Throwables;
+import carpet.script.core.value.Value;
 import carpet.script.external.Vanilla;
 
 import com.mojang.brigadier.StringReader;

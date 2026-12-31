@@ -1,12 +1,19 @@
 package carpet.script.value;
 
+import carpet.script.core.value.BooleanValue;
+import carpet.script.core.value.FunctionValue;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.MapValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.Tracer;
 import carpet.script.CarpetContext;
 import carpet.script.CarpetScriptServer;
 import carpet.script.EntityEventsGroup;
 import carpet.script.argument.Vector3Argument;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.external.Carpet;
 import carpet.script.utils.EntityTools;
 import carpet.script.utils.InputValidator;

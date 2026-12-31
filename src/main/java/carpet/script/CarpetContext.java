@@ -1,6 +1,8 @@
 package carpet.script;
 
-import carpet.script.value.Value;
+import carpet.script.core.Context;
+import carpet.script.core.ScriptHost;
+import carpet.script.core.value.Value;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;

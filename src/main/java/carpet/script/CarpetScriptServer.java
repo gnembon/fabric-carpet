@@ -8,14 +8,17 @@ import carpet.script.api.Inventories;
 import carpet.script.api.Scoreboards;
 import carpet.script.api.Threading;
 import carpet.script.api.WorldAccess;
-import carpet.script.exception.ExpressionException;
+import carpet.script.core.Expression;
+import carpet.script.core.Module;
+import carpet.script.core.ScriptServer;
+import carpet.script.core.exception.ExpressionException;
 import carpet.script.exception.LoadException;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.ControllerApp;
 import carpet.script.utils.AppStoreManager;
 import carpet.utils.LaunchOptions;
-import carpet.script.value.FunctionValue;
+import carpet.script.core.value.FunctionValue;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
 
@@ -565,7 +568,7 @@ public class CarpetScriptServer extends ScriptServer
     {
         private TransferData(CarpetScriptHost host)
         {
-            this(host.perUser, host.commandValidator, host.isRuleApp, host.loadOverrides);
+            this(host.isPerUser(), host.commandValidator, host.isRuleApp, host.loadOverrides);
         }
     }
 

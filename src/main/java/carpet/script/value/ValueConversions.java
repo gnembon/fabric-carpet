@@ -1,9 +1,15 @@
 package carpet.script.value;
 
-import carpet.script.ScriptServer;
-import carpet.script.exception.InternalExpressionException;
-import carpet.script.exception.ThrowStatement;
-import carpet.script.exception.Throwables;
+import carpet.script.core.ScriptServer;
+import carpet.script.core.exception.InternalExpressionException;
+import carpet.script.core.exception.ThrowStatement;
+import carpet.script.core.exception.Throwables;
+import carpet.script.core.value.BooleanValue;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.MapValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.Colors;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;

@@ -1,20 +1,20 @@
 package carpet.script.api;
 
 import carpet.script.CarpetContext;
-import carpet.script.Context;
-import carpet.script.Expression;
-import carpet.script.Fluff;
-import carpet.script.LazyValue;
+import carpet.script.core.Context;
+import carpet.script.core.Expression;
+import carpet.script.core.Fluff;
+import carpet.script.core.LazyValue;
 import carpet.script.argument.BlockArgument;
 import carpet.script.argument.Vector3Argument;
-import carpet.script.exception.BreakStatement;
-import carpet.script.exception.ContinueStatement;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.exception.BreakStatement;
+import carpet.script.core.exception.ContinueStatement;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.value.BlockValue;
-import carpet.script.value.LazyListValue;
-import carpet.script.value.ListValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.LazyListValue;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.Value;
 
 import java.util.ArrayList;
 import java.util.List;

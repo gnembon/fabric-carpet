@@ -2,13 +2,13 @@ package carpet.script.utils;
 
 import carpet.script.CarpetScriptHost;
 import carpet.script.CarpetScriptServer;
-import carpet.script.Expression;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.Expression;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
-import carpet.script.value.MapValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.MapValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

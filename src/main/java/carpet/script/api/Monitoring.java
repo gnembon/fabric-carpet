@@ -1,15 +1,15 @@
 package carpet.script.api;
 
 import carpet.script.CarpetContext;
-import carpet.script.Expression;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.Expression;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.SystemInfo;
-import carpet.script.value.ListValue;
-import carpet.script.value.MapValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.MapValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 
 import java.util.Arrays;

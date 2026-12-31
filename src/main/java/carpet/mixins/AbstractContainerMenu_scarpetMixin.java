@@ -3,7 +3,7 @@ package carpet.mixins;
 import carpet.fakes.AbstractContainerMenuInterface;
 import carpet.script.utils.ScreenActions;
 import carpet.script.value.ScreenValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.Value;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;

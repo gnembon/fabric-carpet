@@ -1,13 +1,13 @@
 package carpet.script.utils;
 
 import carpet.script.CarpetScriptServer;
-import carpet.script.Expression;
-import carpet.script.ScriptHost;
-import carpet.script.ScriptServer;
-import carpet.script.exception.ExitStatement;
+import carpet.script.core.Expression;
+import carpet.script.core.ScriptHost;
+import carpet.script.core.ScriptServer;
+import carpet.script.core.exception.ExitStatement;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
-import carpet.script.value.Value;
+import carpet.script.core.value.Value;
 import carpet.utils.LaunchOptions;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;

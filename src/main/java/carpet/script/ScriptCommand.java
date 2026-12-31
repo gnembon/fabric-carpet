@@ -1,13 +1,18 @@
 package carpet.script;
 
+import carpet.script.core.ExplainLayout;
+import carpet.script.core.Expression;
+import carpet.script.core.LazyValue;
+import carpet.script.core.ScriptHost;
+import carpet.script.core.Token;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.AppStoreManager;
 import carpet.script.utils.ControllerApp;
 import carpet.script.exception.CarpetExpressionException;
-import carpet.script.value.FunctionValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.FunctionValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.Value;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;

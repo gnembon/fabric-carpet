@@ -1,9 +1,10 @@
 package carpet.script.argument;
 
-import carpet.script.Module;
-import carpet.script.ScriptServer;
-import carpet.script.exception.ThrowStatement;
-import carpet.script.exception.Throwables;
+import carpet.script.core.Module;
+import carpet.script.core.ScriptServer;
+import carpet.script.core.argument.FileArgument;
+import carpet.script.core.exception.ThrowStatement;
+import carpet.script.core.exception.Throwables;
 import net.minecraft.ReportedException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;

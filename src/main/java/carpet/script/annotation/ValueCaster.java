@@ -3,20 +3,20 @@ package carpet.script.annotation;
 import java.util.HashMap;
 import java.util.Map;
 
-import carpet.script.Context;
-import carpet.script.value.AbstractListValue;
+import carpet.script.core.Context;
+import carpet.script.core.value.AbstractListValue;
 import carpet.script.value.BlockValue;
-import carpet.script.value.BooleanValue;
+import carpet.script.core.value.BooleanValue;
 import carpet.script.value.EntityValue;
 import carpet.script.value.FormattedTextValue;
-import carpet.script.value.FunctionValue;
-import carpet.script.value.ListValue;
-import carpet.script.value.MapValue;
+import carpet.script.core.value.FunctionValue;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.MapValue;
 import carpet.script.value.NBTSerializableValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.ThreadValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.ThreadValue;
+import carpet.script.core.value.Value;
 
 import org.jspecify.annotations.Nullable;
 

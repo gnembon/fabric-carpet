@@ -22,14 +22,14 @@ import org.apache.commons.lang3.ClassUtils;
 
 import com.google.common.base.Suppliers;
 
-import carpet.script.Context;
-import carpet.script.Expression;
-import carpet.script.Fluff.AbstractLazyFunction;
-import carpet.script.Fluff.TriFunction;
-import carpet.script.Fluff.UsageProvider;
-import carpet.script.exception.InternalExpressionException;
-import carpet.script.LazyValue;
-import carpet.script.value.Value;
+import carpet.script.core.Context;
+import carpet.script.core.Expression;
+import carpet.script.core.Fluff.AbstractLazyFunction;
+import carpet.script.core.Fluff.TriFunction;
+import carpet.script.core.Fluff.UsageProvider;
+import carpet.script.core.exception.InternalExpressionException;
+import carpet.script.core.LazyValue;
+import carpet.script.core.value.Value;
 
 /**
  * <p>This class parses methods annotated with the {@link ScarpetFunction} annotation in a given {@link Class}, generating

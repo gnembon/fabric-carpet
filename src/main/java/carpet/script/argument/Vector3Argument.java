@@ -1,11 +1,12 @@
 package carpet.script.argument;
 
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.argument.Argument;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.value.BlockValue;
 import carpet.script.value.EntityValue;
-import carpet.script.value.ListValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.Value;
 
 import java.util.Iterator;
 import java.util.List;

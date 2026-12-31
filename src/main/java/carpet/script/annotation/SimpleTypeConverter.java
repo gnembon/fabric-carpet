@@ -6,16 +6,16 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import carpet.script.CarpetContext;
-import carpet.script.Context;
+import carpet.script.core.Context;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.value.EntityValue;
 import carpet.script.value.FormattedTextValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.Value;
 import carpet.script.value.ValueConversions;
 
 import org.jspecify.annotations.Nullable;

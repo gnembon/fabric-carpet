@@ -1,6 +1,6 @@
 package carpet.fakes;
 
-import carpet.script.value.Value;
+import carpet.script.core.value.Value;
 import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;

@@ -6,9 +6,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import carpet.script.Context;
-import carpet.script.value.ListValue;
-import carpet.script.value.Value;
+import carpet.script.core.Context;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.Value;
 
 import org.jspecify.annotations.Nullable;
 

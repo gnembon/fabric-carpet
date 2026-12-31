@@ -10,15 +10,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import com.google.common.collect.Lists;
 
 import carpet.script.CarpetContext;
-import carpet.script.Context;
-import carpet.script.argument.Argument;
+import carpet.script.core.Context;
+import carpet.script.core.argument.Argument;
 import carpet.script.argument.BlockArgument;
-import carpet.script.argument.FunctionArgument;
+import carpet.script.core.argument.FunctionArgument;
 import carpet.script.argument.Vector3Argument;
-import carpet.script.Module;
+import carpet.script.core.Module;
 import carpet.script.value.BlockValue;
-import carpet.script.value.FunctionValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.FunctionValue;
+import carpet.script.core.value.Value;
 
 import org.jspecify.annotations.Nullable;
 

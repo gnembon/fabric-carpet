@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-import carpet.script.Context;
-import carpet.script.value.ListValue;
-import carpet.script.value.MapValue;
-import carpet.script.value.Value;
+import carpet.script.core.Context;
+import carpet.script.core.value.ListValue;
+import carpet.script.core.value.MapValue;
+import carpet.script.core.value.Value;
 
 import org.jspecify.annotations.Nullable;
 

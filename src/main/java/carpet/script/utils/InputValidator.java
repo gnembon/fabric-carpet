@@ -1,6 +1,6 @@
 package carpet.script.utils;
 
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.exception.InternalExpressionException;
 
 import java.util.Locale;
 

@@ -1,20 +1,21 @@
 package carpet.script;
 
-import carpet.script.exception.IntegrityException;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.core.ScriptHost;
+import carpet.script.core.exception.IntegrityException;
+import carpet.script.core.exception.InternalExpressionException;
 import carpet.script.exception.InvalidCallbackException;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.GlocalFlag;
 import carpet.script.value.BlockValue;
-import carpet.script.value.BooleanValue;
+import carpet.script.core.value.BooleanValue;
 import carpet.script.value.EntityValue;
-import carpet.script.value.FunctionValue;
-import carpet.script.value.ListValue;
+import carpet.script.core.value.FunctionValue;
+import carpet.script.core.value.ListValue;
 import carpet.script.value.NBTSerializableValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
+import carpet.script.core.value.NumericValue;
+import carpet.script.core.value.StringValue;
+import carpet.script.core.value.Value;
 import carpet.script.value.ValueConversions;
 import carpet.script.utils.ControllerApp;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -1554,7 +1555,7 @@ public class CarpetEventServer
         Event.removeAllHostEvents(host);
         if (host.isPerUser())
         {
-            for (ScriptHost child : host.userHosts.values())
+            for (ScriptHost child : host.getUserHosts())
             {
                 Event.removeAllHostEvents((CarpetScriptHost) child);
             }
