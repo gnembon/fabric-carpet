@@ -7,6 +7,7 @@ import carpet.script.ScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
+import carpet.script.utils.Pair;
 import carpet.script.value.MapValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
@@ -14,7 +15,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.tuple.Pair;
 
 import org.jspecify.annotations.Nullable;
 import java.io.BufferedReader;
@@ -130,7 +130,7 @@ public class FileArgument
         {
             throw new InternalExpressionException("Unsupported file type: " + origtype);
         }
-        Pair<String, String> resource = recognizeResource(lv.get(0).getString(), isFolder, type);
+        Pair<String, @Nullable String> resource = recognizeResource(lv.get(0).getString(), isFolder, type);
         if (type == Type.FOLDER && !isFolder)
         {
             throw new InternalExpressionException("Folder types are no supported for this IO function");
@@ -141,11 +141,11 @@ public class FileArgument
 
     public static FileArgument resourceFromPath(ScriptHost host, String path, Reason reason, boolean shared)
     {
-        Pair<String, String> resource = recognizeResource(path, false, Type.ANY);
+        Pair<String, @Nullable String> resource = recognizeResource(path, false, Type.ANY);
         return new FileArgument(resource.getLeft(), Type.ANY, resource.getRight(), false, shared, reason, host);
     }
 
-    public static Pair<String, String> recognizeResource(String origfile, boolean isFolder, Type type)
+    public static Pair<String, @Nullable String> recognizeResource(String origfile, boolean isFolder, Type type)
     {
         String[] pathElements = origfile.split("[/\\\\]+");
         List<String> path = new ArrayList<>();

@@ -27,12 +27,11 @@ import carpet.script.language.Loops;
 import carpet.script.language.Operators;
 import carpet.script.language.Sys;
 import carpet.script.language.Threading;
+import carpet.script.utils.Pair;
 import carpet.script.value.FunctionValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.tuple.Pair;
 
 import org.jspecify.annotations.Nullable;
 import java.math.BigInteger;
@@ -1159,7 +1158,8 @@ public class Expression
                     tokens.addAll(createOperatorArgumentTokens(expression, args.get(1), reference, referencePointers));
                 }
                 case UNARY_OPERATOR -> {
-                    tokens.add(token.disguiseAs(" "+StringUtils.chop(token.surface),null));
+                    // unary operators are registered with a 'u' suffix
+                    tokens.add(token.disguiseAs(" " + token.surface.substring(0, token.surface.length() - 1), null));
                     tokens.addAll(createOperatorArgumentTokens(expression, args.get(0), reference, referencePointers));
                 }
                 case VARIABLE, LITERAL, HEX_LITERAL, CONSTANT -> tokens.add(token);

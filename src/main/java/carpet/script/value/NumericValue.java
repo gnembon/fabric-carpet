@@ -3,7 +3,6 @@ package carpet.script.value;
 import carpet.script.exception.InternalExpressionException;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
@@ -149,7 +148,7 @@ public class NumericValue extends Value
         {
             return longValue != null && nv.longValue != null ? new NumericValue(longValue * nv.longValue) : new NumericValue(value * nv.value);
         }
-        return v instanceof ListValue ? v.multiply(this) : new StringValue(StringUtils.repeat(v.getString(), (int) getLong()));
+        return v instanceof ListValue ? v.multiply(this) : new StringValue(v.getString().repeat(Math.max(0, (int) getLong())));
     }
 
     @Override
