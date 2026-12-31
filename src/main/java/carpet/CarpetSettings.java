@@ -234,21 +234,8 @@ public class CarpetSettings
     @Rule( desc = "TNT causes less lag when exploding in the same spot and in liquids", category = TNT)
     public static boolean optimizedTNT = false;
 
-    private static class CheckOptimizedTntEnabledValidator<T> extends Validator<T>
-    {
-        @Override
-        public T validate(CommandSourceStack source, CarpetRule<T> currentRule, T newValue, String string) {
-            return optimizedTNT || currentRule.defaultValue().equals(newValue) ? newValue : null;
-        }
-
-        @Override
-        public String description() {
-            return "optimizedTNT must be enabled";
-        }
-    }
-
     @Rule( desc = "Sets the tnt random explosion range to a fixed value", category = TNT, options = "-1", strict = false,
-            validate = {CheckOptimizedTntEnabledValidator.class, TNTRandomRangeValidator.class}, extra = "Set to -1 for default behavior")
+            validate = TNTRandomRangeValidator.class, extra = "Set to -1 for default behavior")
     public static double tntRandomRange = -1;
 
     private static class TNTRandomRangeValidator extends Validator<Double> {
