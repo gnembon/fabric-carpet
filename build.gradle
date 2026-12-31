@@ -117,8 +117,8 @@ jar {
 
 // Standalone scarpet interpreter: the core language running without Minecraft (or carpet).
 // It is compiled without Minecraft on the classpath, so Minecraft dependencies creeping into the core it uses fail the build.
-// Scarpet logs through SLF4J; the game's log4j jars are its backend here, configured by src/scarpetStandalone/resources/log4j2.xml.
-def scarpetStandaloneLibrary = { File file -> file.name ==~ /(gson|commons-lang3|commons-io|slf4j-api|jspecify|log4j-api|log4j-core|log4j-slf4j2-impl)-\d.*\.jar/ }
+// Scarpet logs through SLF4J, to stderr here, with the tiny provider in src/scarpetStandalone (StderrLoggerProvider).
+def scarpetStandaloneLibrary = { File file -> file.name ==~ /(gson|commons-lang3|commons-io|slf4j-api|jspecify)-\d.*\.jar/ }
 def scarpetMain = 'carpet.script.standalone.ScarpetMain'
 
 sourceSets {
