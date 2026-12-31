@@ -14,29 +14,27 @@ import carpet.script.value.ListValue;
 import carpet.script.value.MapValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.Value;
-import com.google.common.collect.ImmutableMap;
 
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 public class Operators
 {
-    public static final Map<String, Integer> precedence = ImmutableMap.<String, Integer>builder()
-            .put("attribute~:", 80)
-            .put("unary+-!...", 60)
-            .put("exponent^", 40)
-            .put("multiplication*/%", 30)
-            .put("addition+-", 20)
-            .put("compare>=><=<", 10)
-            .put("equal==!=", 7)
-            .put("and&&", 5)
-            .put("or||", 4)
-            .put("assign=<>", 3)
-            .put("def->", 2)
-            .put("nextop;", 1).build();
+    public static final Map<String, Integer> precedence = Map.ofEntries(
+            Map.entry("attribute~:", 80),
+            Map.entry("unary+-!...", 60),
+            Map.entry("exponent^", 40),
+            Map.entry("multiplication*/%", 30),
+            Map.entry("addition+-", 20),
+            Map.entry("compare>=><=<", 10),
+            Map.entry("equal==!=", 7),
+            Map.entry("and&&", 5),
+            Map.entry("or||", 4),
+            Map.entry("assign=<>", 3),
+            Map.entry("def->", 2),
+            Map.entry("nextop;", 1));
 
     public static void apply(Expression expression)
     {

@@ -1,7 +1,6 @@
 package carpet.script.value;
 
 import carpet.script.exception.InternalExpressionException;
-import com.google.common.collect.Lists;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +9,7 @@ public abstract class AbstractListValue extends Value implements Iterable<Value>
 {
     public List<Value> unpack()
     {
-        ArrayList<Value> retVal = Lists.newArrayList();
+        ArrayList<Value> retVal = new ArrayList<>();
         for (Value value : this)
         {
             if (value != Value.EOL)
