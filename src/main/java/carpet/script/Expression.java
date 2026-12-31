@@ -31,17 +31,15 @@ import carpet.script.value.FunctionValue;
 import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
-import it.unimi.dsi.fastutil.Stack;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 
 import org.jspecify.annotations.Nullable;
 import java.math.BigInteger;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,22 +97,22 @@ public class Expression
     /**
      * script specific operatos and built-in functions
      */
-    private final Map<String, ILazyOperator> operators = new Object2ObjectOpenHashMap<>();
+    private final Map<String, ILazyOperator> operators = new HashMap<>();
 
     public boolean isAnOperator(String opname)
     {
         return operators.containsKey(opname) || operators.containsKey(opname + "u");
     }
 
-    private final Map<String, ILazyFunction> functions = new Object2ObjectOpenHashMap<>();
+    private final Map<String, ILazyFunction> functions = new HashMap<>();
 
     public Set<String> getFunctionNames()
     {
         return functions.keySet();
     }
 
-    private final Map<String, String> functionalEquivalence = new Object2ObjectOpenHashMap<>();
-    private final Map<String, String> functionalAliases = new Object2ObjectOpenHashMap<>();
+    private final Map<String, String> functionalEquivalence = new HashMap<>();
+    private final Map<String, String> functionalAliases = new HashMap<>();
 
     private void addFunctionalEquivalence(String operator, String function)
     {
@@ -902,7 +900,7 @@ public class Expression
     private List<Token> shuntingYard(Context c, List<Token> tokens)
     {
         List<Token> outputQueue = new ArrayList<>();
-        Stack<Token> stack = new ObjectArrayList<>();
+        Deque<Token> stack = new ArrayDeque<>();
         Token lastFunction = null;
         Token previousToken = null;
         for (Token token : tokens)
@@ -929,7 +927,7 @@ public class Expression
                     if (previousToken != null && previousToken.type == Token.TokenType.OPERATOR) {
                         throw new ExpressionException(c, this, previousToken, "Missing parameter(s) for operator ");
                     }
-                    while (!stack.isEmpty() && stack.top().type != Token.TokenType.OPEN_PAREN) {
+                    while (!stack.isEmpty() && stack.peek().type != Token.TokenType.OPEN_PAREN) {
                         outputQueue.add(stack.pop());
                     }
                     if (stack.isEmpty()) {
@@ -977,14 +975,14 @@ public class Expression
                     if (previousToken != null && previousToken.type == Token.TokenType.OPERATOR) {
                         throw new ExpressionException(c, this, previousToken, "Missing parameter(s) for operator " + previousToken);
                     }
-                    while (!stack.isEmpty() && stack.top().type != Token.TokenType.OPEN_PAREN) {
+                    while (!stack.isEmpty() && stack.peek().type != Token.TokenType.OPEN_PAREN) {
                         outputQueue.add(stack.pop());
                     }
                     if (stack.isEmpty()) {
                         throw new ExpressionException(c, this, "Mismatched parentheses");
                     }
                     stack.pop();
-                    if (!stack.isEmpty() && stack.top().type == Token.TokenType.FUNCTION) {
+                    if (!stack.isEmpty() && stack.peek().type == Token.TokenType.FUNCTION) {
                         outputQueue.add(stack.pop());
                     }
                 }
@@ -1014,9 +1012,9 @@ public class Expression
         return outputQueue;
     }
 
-    private void shuntOperators(List<Token> outputQueue, Stack<Token> stack, ILazyOperator o1)
+    private void shuntOperators(List<Token> outputQueue, Deque<Token> stack, ILazyOperator o1)
     {
-        Token nextToken = stack.isEmpty() ? null : stack.top();
+        Token nextToken = stack.peek();
         while (nextToken != null
                 && (nextToken.type == Token.TokenType.OPERATOR
                 || nextToken.type == Token.TokenType.UNARY_OPERATOR)
@@ -1024,7 +1022,7 @@ public class Expression
                 || (o1.getPrecedence() < operators.get(nextToken.surface).getPrecedence())))
         {
             outputQueue.add(stack.pop());
-            nextToken = stack.isEmpty() ? null : stack.top();
+            nextToken = stack.peek();
         }
     }
 
@@ -1220,7 +1218,7 @@ public class Expression
 
     private ExpressionNode RPNToParseTree(List<Token> tokens, Context context)
     {
-        Stack<ExpressionNode> nodeStack = new ObjectArrayList<>();
+        Deque<ExpressionNode> nodeStack = new ArrayDeque<>();
         for (Token token : tokens)
         {
             switch (token.type) {
@@ -1272,7 +1270,7 @@ public class Expression
                     }
                     // pop parameters off the stack until we hit the start of
                     // this function's parameter list
-                    while (!nodeStack.isEmpty() && nodeStack.top() != ExpressionNode.PARAMS_START)
+                    while (!nodeStack.isEmpty() && nodeStack.peek() != ExpressionNode.PARAMS_START)
                     {
                         p.add(nodeStack.pop());
                     }
@@ -1282,7 +1280,7 @@ public class Expression
                         token.morph(Token.TokenType.FUNCTION, "call");
                     }
                     Collections.reverse(p);
-                    if (nodeStack.top() == ExpressionNode.PARAMS_START)
+                    if (nodeStack.getFirst() == ExpressionNode.PARAMS_START)
                     {
                         nodeStack.pop();
                     }
@@ -1769,7 +1767,7 @@ public class Expression
         // each
         // layer on the stack being the count of the number of parameters in
         // that scope
-        IntArrayList stack = new IntArrayList(); // IntArrayList instead of just IntStack because we need to query the size
+        Deque<Integer> stack = new ArrayDeque<>();
 
         // push the 'global' scope
         stack.push(0);
@@ -1778,19 +1776,19 @@ public class Expression
         {
             switch (token.type) {
                 case UNARY_OPERATOR -> {
-                    if (stack.topInt() < 1) {
+                    if (stack.getFirst() < 1) {
                         throw new ExpressionException(c, this, token, "Missing parameter(s) for operator " + token);
                     }
                 }
                 case OPERATOR -> {
-                    if (stack.topInt() < 2) {
+                    if (stack.getFirst() < 2) {
                         if (token.surface.equals(";")) {
                             throw new ExpressionException(c, this, token, "Empty expression found for ';'");
                         }
                         throw new ExpressionException(c, this, token, "Missing parameter(s) for operator " + token);
                     }
                     // pop the operator's 2 parameters and add the result
-                    stack.set(stack.size() - 1, stack.topInt() - 2 + 1);
+                    stack.push(stack.pop() - 2 + 1);
                 }
                 case FUNCTION -> {
                     //ILazyFunction f = functions.get(token.surface);// don't validate global - userdef functions
@@ -1799,18 +1797,18 @@ public class Expression
                     //{
                     //    throw new ExpressionException(c, this, token, "Function " + token + " expected " + f.getNumParams() + " parameters, got " + numParams);
                     //}
-                    stack.popInt();
+                    stack.pop();
                     // due to unpacking, all functions can have variable number of arguments
                     // we will be checking that at runtime.
                     // TODO try analyze arguments and assess if its possible that they are static
-                    if (stack.size() <= 0) {
+                    if (stack.isEmpty()) {
                         throw new ExpressionException(c, this, token, "Too many function calls, maximum scope exceeded");
                     }
                     // push the result of the function
-                    stack.set(stack.size() - 1, stack.topInt() + 1);
+                    stack.push(stack.pop() + 1);
                 }
                 case OPEN_PAREN -> stack.push(0);
-                default -> stack.set(stack.size() - 1, stack.topInt() + 1);
+                default -> stack.push(stack.pop() + 1);
             }
         }
 
@@ -1818,11 +1816,11 @@ public class Expression
         {
             throw new ExpressionException(c, this, "Too many unhandled function parameter lists");
         }
-        else if (stack.topInt() > 1)
+        else if (stack.getFirst() > 1)
         {
             throw new ExpressionException(c, this, "Too many numbers or variables");
         }
-        else if (stack.topInt() < 1)
+        else if (stack.getFirst() < 1)
         {
             throw new ExpressionException(c, this, "Empty expression");
         }

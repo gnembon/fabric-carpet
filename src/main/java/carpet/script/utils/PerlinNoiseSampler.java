@@ -1,7 +1,6 @@
 package carpet.script.utils;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
@@ -22,7 +21,7 @@ public class PerlinNoiseSampler
     public final double originY;
     public final double originZ;
     public static PerlinNoiseSampler instance = new PerlinNoiseSampler(new Random(0));
-    public static Map<Long, PerlinNoiseSampler> samplers = new Long2ObjectOpenHashMap<>();
+    public static Map<Long, PerlinNoiseSampler> samplers = new HashMap<>();
 
     public static PerlinNoiseSampler getPerlin(long aLong)
     {

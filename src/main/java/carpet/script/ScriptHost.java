@@ -10,8 +10,6 @@ import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 import com.google.gson.JsonElement;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,7 +39,7 @@ import java.util.stream.Stream;
  */
 public class ScriptHost
 {
-    private static final Map<Long, Random> randomizers = new Long2ObjectOpenHashMap<>();
+    private static final Map<Long, Random> randomizers = new HashMap<>();
 
     public static Thread mainThread = null;
     private final Map<Value, ThreadPoolExecutor> executorServices = new HashMap<>();
@@ -136,11 +134,11 @@ public class ScriptHost
     public static class ModuleData
     {
         private Module parent;
-        public final Map<String, FunctionValue> globalFunctions = new Object2ObjectOpenHashMap<>();
-        public final Map<String, LazyValue> globalVariables = new Object2ObjectOpenHashMap<>();
-        public final Map<String, ModuleData> functionImports = new Object2ObjectOpenHashMap<>(); // imported functions string to module
-        public final Map<String, ModuleData> globalsImports = new Object2ObjectOpenHashMap<>(); // imported global variables string to module
-        public final Map<String, ModuleData> futureImports = new Object2ObjectOpenHashMap<>(); // imports not known before used
+        public final Map<String, FunctionValue> globalFunctions = new HashMap<>();
+        public final Map<String, LazyValue> globalVariables = new HashMap<>();
+        public final Map<String, ModuleData> functionImports = new HashMap<>(); // imported functions string to module
+        public final Map<String, ModuleData> globalsImports = new HashMap<>(); // imported global variables string to module
+        public final Map<String, ModuleData> futureImports = new HashMap<>(); // imports not known before used
 
         public ModuleData(Module parent, ModuleData other)
         {
@@ -178,7 +176,7 @@ public class ScriptHost
         }
     }
 
-    protected final Map<String, ScriptHost> userHosts = new Object2ObjectOpenHashMap<>();
+    protected final Map<String, ScriptHost> userHosts = new HashMap<>();
     private final Map<Module, ModuleData> moduleData = new HashMap<>(); // marking imports
     private final Map<String, Module> modules = new HashMap<>();
 

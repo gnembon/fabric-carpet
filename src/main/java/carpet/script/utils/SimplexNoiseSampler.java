@@ -1,7 +1,6 @@
 package carpet.script.utils;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
@@ -13,7 +12,7 @@ public class SimplexNoiseSampler extends PerlinNoiseSampler
     private static final double UNSKEW_FACTOR_2D;
 
     public static SimplexNoiseSampler instance = new SimplexNoiseSampler(new Random(0));
-    public static Map<Long, SimplexNoiseSampler> samplers = new Long2ObjectOpenHashMap<>();
+    public static Map<Long, SimplexNoiseSampler> samplers = new HashMap<>();
 
     public static SimplexNoiseSampler getSimplex(long aLong)
     {
