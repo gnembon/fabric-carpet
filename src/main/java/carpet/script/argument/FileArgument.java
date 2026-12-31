@@ -14,7 +14,6 @@ import carpet.script.value.Value;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import org.apache.commons.io.FilenameUtils;
 
 import org.jspecify.annotations.Nullable;
 import java.io.BufferedReader;
@@ -335,7 +334,16 @@ public class FileArgument
         // java 8 paths are inconsistent. in java 16 they all should not have trailing slashes
         return type == Type.FOLDER
                 ? strings.map(s -> s.endsWith("/") ? s.substring(0, s.length() - 1) : s)
-                : strings.map(FilenameUtils::removeExtension);
+                : strings.map(FileArgument::removeExtension);
+    }
+
+    /**
+     * @param path a path with '/' separators
+     */
+    private static String removeExtension(String path)
+    {
+        int dot = path.lastIndexOf('.');
+        return dot > path.lastIndexOf('/') ? path.substring(0, dot) : path;
     }
 
     private void createPaths(Path file)

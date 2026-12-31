@@ -1,13 +1,12 @@
 package carpet.script;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Objects;
-
-import org.apache.commons.io.IOUtils;
 
 public record Module(String name, String code, boolean library)
 {
@@ -75,16 +74,17 @@ public record Module(String name, String code, boolean library)
      */
     public static Module fromJarPathWithCustomName(String fullPath, String customName, boolean isLibrary)
     {
-        try
+        try (InputStream stream = Module.class.getClassLoader().getResourceAsStream(fullPath))
         {
+            if (stream == null)
+            {
+                throw new IllegalArgumentException("Failed to load bundled module, " + fullPath + " not found");
+            }
             String name = customName.toLowerCase(Locale.ROOT);
-            String code = IOUtils.toString(
-                    Module.class.getClassLoader().getResourceAsStream(fullPath),
-                    StandardCharsets.UTF_8
-            );
+            String code = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             return new Module(name, code, isLibrary);
         }
-        catch (IOException | NullPointerException e)
+        catch (IOException e)
         {
             throw new IllegalArgumentException("Failed to load bundled module", e);
         }
