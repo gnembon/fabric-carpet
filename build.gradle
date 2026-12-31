@@ -13,6 +13,60 @@ group = project.maven_group
 loom {
 	accessWidenerPath = file("src/main/resources/carpet.accesswidener")
 	runtimeOnlyLog4j = true
+
+	runs {
+		// A headless dev server with a controller app, a scarpet app that it runs until the app calls exit(),
+		// see carpet.utils.LaunchOptions: ./gradlew runScarpetServer -PscarpetApp=<app name, or path to its .sc file>
+		// It doesn't save the world's chunks, and has its own folder, where server.properties sets up the world
+		scarpetServer {
+			server()
+			configName = 'Scarpet Controller App Server'
+			runDir = 'run/scarpetServer'
+			ideConfigGenerated = false
+			def app = project.findProperty('scarpetApp')
+			programArgs '--nogui', '--', '-carpetNoSave'
+			if (app != null) {
+				programArgs '-carpetControllerApp', app.toString().endsWith('.sc') ? file(app).absolutePath : app.toString()
+			}
+		}
+		// The same server, with the tests app as its controller app, in a new world each time, see testScarpetServer
+		scarpetServerTests {
+			server()
+			configName = 'Scarpet Server Tests'
+			runDir = 'run/scarpetServer'
+			ideConfigGenerated = false
+			programArgs '--nogui', '--universe', layout.buildDirectory.dir('scarpetServerTests').get().asFile.absolutePath,
+					'--', '-carpetNoSave', '-carpetControllerApp', 'tests'
+		}
+	}
+}
+
+tasks.matching { it.name in ['runScarpetServer', 'runScarpetServerTests'] }.configureEach {
+	doFirst {
+		def dir = file('run/scarpetServer')
+		dir.mkdirs()
+		def eula = new File(dir, 'eula.txt')
+		if (!eula.exists() || !eula.text.contains('eula=true')) {
+			throw new GradleException("Accept the Minecraft EULA (https://aka.ms/MinecraftEULA) for the scarpet server by setting eula=true in ${eula}")
+		}
+		// its own port, so it can run next to runServer
+		def properties = new File(dir, 'server.properties')
+		if (!properties.exists()) {
+			properties.text = 'server-port=25566\n'
+		}
+	}
+}
+
+tasks.matching { it.name == 'runScarpetServerTests' }.configureEach {
+	doFirst {
+		delete layout.buildDirectory.dir('scarpetServerTests')
+	}
+}
+
+tasks.register('testScarpetServer') {
+	group = 'verification'
+	description = 'Runs the scarpet tests that don\'t need a player on a headless server, with the tests app as its controller app'
+	dependsOn 'runScarpetServerTests'
 }
 
 dependencies {
@@ -127,7 +181,7 @@ tasks.register('testScarpetStandalone', JavaExec) {
 }
 
 tasks.named('check') {
-	dependsOn 'testScarpetStandalone'
+	dependsOn 'testScarpetStandalone', 'testScarpetServer'
 }
 
 // configure the maven publication

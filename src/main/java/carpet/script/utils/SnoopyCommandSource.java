@@ -46,14 +46,22 @@ public class SnoopyCommandSource extends CommandSourceStack
 
     public SnoopyCommandSource(CommandSourceStack original, Component[] error, List<Component> chatOutput, OptionalLong[] returnValue)
     {
-        super(CommandSource.NULL, original.getPosition(), original.getRotation(), original.getLevel(), Vanilla.MinecraftServer_getRunPermissionLevel(original.getServer()),
+        this(original, Vanilla.MinecraftServer_getRunPermissionLevel(original.getServer()), error, chatOutput, returnValue);
+    }
+
+    /**
+     * @param permissions what the commands may do, instead of what all apps' commands may, see the commandScriptACE rule
+     */
+    public SnoopyCommandSource(CommandSourceStack original, PermissionSet permissions, Component[] error, List<Component> chatOutput, OptionalLong[] returnValue)
+    {
+        super(CommandSource.NULL, original.getPosition(), original.getRotation(), original.getLevel(), permissions,
                  original.getServer(), original.getEntity()
                 //,false ,(b, i) -> returnValue[0] = OptionalLong.of(i), EntityAnchorArgument.Anchor.FEET, CommandSigningContext.ANONYMOUS, TaskChainer.immediate(original.getServer())
         );
         this.output = CommandSource.NULL;
         this.position = original.getPosition();
         this.world = original.getLevel();
-        this.level = Vanilla.MinecraftServer_getRunPermissionLevel(original.getServer());
+        this.level = permissions;
         this.namesProvider = original.namesProvider;
         this.server = original.getServer();
         this.entity = original.getEntity();

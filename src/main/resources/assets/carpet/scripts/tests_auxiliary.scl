@@ -277,6 +277,7 @@ auxiliary_tests(p, origin) -> (
         ['system_info app and server metadata', _() ->
             system_info('app_name') == 'tests' &&
                 system_info('app_scope') == 'player' &&
+
                 system_info('world_top') > system_info('world_bottom') &&
                 type(system_info('server_mods')) == 'map'
         ],

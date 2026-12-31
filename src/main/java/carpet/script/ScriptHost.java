@@ -101,6 +101,14 @@ public class ScriptHost
     }
 
     /**
+     * Called when code of this app calls {@code exit()}, right before it ends the call it's in.
+     * Outside of the game, the one running the program handles it, see {@link carpet.script.exception.ExitStatement}.
+     */
+    public void exitCalled(Value value)
+    {
+    }
+
+    /**
      * Reads an {@code nbt} file. NBT is Minecraft's format, so outside of the game this fails.
      *
      * @return the tag in the file, or {@code null} if there's no such file

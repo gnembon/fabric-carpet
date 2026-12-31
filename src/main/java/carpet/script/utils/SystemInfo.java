@@ -40,6 +40,7 @@ public class SystemInfo
     private static final Map<String, Function<CarpetContext, Value>> options = new HashMap<>()
     {{
         put("app_list", c -> ListValue.wrap(((CarpetScriptHost) c.host).scriptServer().modules.keySet().stream().filter(Objects::nonNull).map(StringValue::new)));
+        put("app_controls_server", c -> BooleanValue.of(ControllerApp.isControllerApp(c.host)));
 
         put("world_name", c -> new StringValue(c.server().getWorldData().getLevelName()));
         put("world_seed", c -> new NumericValue(c.level().getSeed()));

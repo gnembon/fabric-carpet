@@ -254,7 +254,7 @@ world_tests(origin) -> [
         where = pos(player());
         type(where) == 'list' && length(where) == 3 &&
             all(where, type(_) == 'number')
-    )],
+    ), true],
     ['pos_offset from a list, default amount', _(outer(origin)) -> (
         p = _wt_fixture(origin, 44);
         pos_offset(p, 'up') == _wt_move(p, 0, 1, 0) &&

@@ -10,12 +10,15 @@
 // Labels above each specimen describe its expected appearance; transformation pairs put the reference on the left.
 // Walk around to inspect them with a Carpet client; passes confirm API calls, not rendering.
 // The gallery does not modify terrain or follow the player. Vanilla particles are not equivalent.
+// As the controller app of a server, e.g. with ./gradlew runScarpetServer -PscarpetApp=tests, it runs the tests that
+// don't need a player right away, and stops the server with exit status 0 if they all passed.
 
 // Test suites are imported by the functions that need them, not when the app loads or reads its config,
 // so that loading it (e.g. outside of Minecraft for run_vanilla_tests) doesn't pull in the in-game suites.
 
 __config() -> {
-    'scope' -> 'player',
+    // as the controller app, the tests run once, for the server
+    'scope' -> if(system_info('app_controls_server'), 'global', 'player'),
     'command_permission' -> 'players',
     'commands' -> {
         'runall' -> 'runall',
@@ -78,6 +81,8 @@ _report(p, message, level) -> if(p == null,
     )
 );
 
+// Cases are [name, function], or [name, function, true] for ones that need a player, which are skipped without one.
+// Returns the counts of passed, failed and found cases, and of those skipped.
 _run_suite(suite, p, wanted) -> (
     name = suite:0;
     collected = try([true, call(suite:1)], 'exception', [false, str(_), str(_trace)]);
@@ -92,18 +97,21 @@ _run_suite(suite, p, wanted) -> (
     );
     if(wanted != null,
         cases = filter(cases,
-            type(_) == 'list' && length(_) == 2 && _test_name(_:0) == wanted);
+            type(_) == 'list' && length(_) >= 2 && _test_name(_:0) == wanted);
         if(length(cases) == 0, return([0, 0, 0]));
         _report(p, '[tests] Running destructive Scarpet test: ' + wanted, 'info')
     );
 
     passed = 0;
     failed = 0;
+    skipped = 0;
     for(cases,
         test_case = _;
-        if(type(test_case) != 'list' || length(test_case) != 2 || type(test_case:1) != 'function',
+        if(type(test_case) != 'list' || length(test_case) < 2 || length(test_case) > 3 || type(test_case:1) != 'function',
             failed += 1;
             _report(p, '[tests] FAIL ' + name + ': invalid test case', 'warn')
+        , p == null && length(test_case) == 3 && test_case:2,
+            skipped += 1
         ,
             test_name = _test_name(test_case:0);
             result = try([true, call(test_case:1)], 'exception', [false, str(_), str(_trace)]);
@@ -119,8 +127,9 @@ _run_suite(suite, p, wanted) -> (
             )
         )
     );
-    _report(p, '[tests] ' + name + ': ' + passed + ' passed, ' + failed + ' failed', 'info');
-    [passed, failed, length(cases)]
+    _report(p, '[tests] ' + name + ': ' + passed + ' passed, ' + failed + ' failed' +
+        if(skipped > 0, ', ' + skipped + ' skipped without a player', ''), 'info');
+    [passed, failed, length(cases), skipped]
 );
 
 _finish_tests(p, wanted, passed, failed, found) -> (
@@ -211,4 +220,41 @@ run_vanilla_tests() -> (
     counts = _run_suite(['language', _() -> language_tests()], null, null);
     if(counts:1 > 0, throw(counts:1 + ' vanilla tests failed'));
     counts:0
+);
+// Runs the suites that don't need a player, around the world spawn.
+// Returns the exit status for a server this app controls: 0 if all tests passed.
+_run_headless_tests() -> (
+    spawn = system_info('world_spawn_point');
+    y = min(system_info('world_top') - 8, max(system_info('world_bottom') + 8, spawn:1 + 4));
+    origin = [spawn:0 + 12, y, spawn:2 + 12];
+    headless = ['arguments', 'language', 'world'];
+    passed = 0;
+    failed = 0;
+    skipped = 0;
+    skipped_suites = [];
+    for(_suites(null, origin),
+        if((headless ~ (_:0)) != null,
+            counts = _run_suite(_, null, null);
+            passed += counts:0;
+            failed += counts:1;
+            skipped += counts:3
+        ,
+            skipped_suites += _:0
+        )
+    );
+    _report(null, '[tests] ' + passed + ' passed, ' + failed + ' failed; without a player, ' + skipped +
+        ' tests and the ' + join(', ', skipped_suites) + ' suites were skipped', 'info');
+    if(failed == 0, 0, 1)
+);
+
+// as the controller app of a server, the tests run on its first tick
+if(system_info('app_controls_server'),
+    global_headless_finished = false;
+    schedule(0, _() -> (
+        // errors that scripts can't catch end the run without its exit(), which this then does on the next tick
+        schedule(1, _() -> if(!global_headless_finished, exit('The tests ended with an error, see above')));
+        status = _run_headless_tests();
+        global_headless_finished = true;
+        exit(status)
+    ))
 );

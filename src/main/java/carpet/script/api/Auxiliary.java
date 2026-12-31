@@ -1,6 +1,7 @@
 package carpet.script.api;
 
 import carpet.script.external.Vanilla;
+import carpet.script.utils.ControllerApp;
 import carpet.script.utils.FeatureGenerator;
 import carpet.script.argument.FileArgument;
 import carpet.script.CarpetContext;
@@ -678,7 +679,7 @@ public class Auxiliary
                 OptionalLong[] returnValue = {OptionalLong.empty()};
                 List<Component> output = new ArrayList<>();
                 s.getServer().getCommands().performPrefixedCommand(
-                        new SnoopyCommandSource(s, error, output, returnValue),
+                        new SnoopyCommandSource(s, ControllerApp.runPermissions(c.host, s), error, output, returnValue),
                         lv.get(0).getString());
                 if (returnValue[0].isEmpty())
                 {

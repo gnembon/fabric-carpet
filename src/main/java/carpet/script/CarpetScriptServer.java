@@ -12,7 +12,9 @@ import carpet.script.exception.ExpressionException;
 import carpet.script.exception.LoadException;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
+import carpet.script.utils.ControllerApp;
 import carpet.script.utils.AppStoreManager;
+import carpet.utils.LaunchOptions;
 import carpet.script.value.FunctionValue;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
@@ -139,7 +141,7 @@ public class CarpetScriptServer extends ScriptServer
     public CarpetScriptServer(MinecraftServer server)
     {
         // apps are looked up in the world's scripts folder, then getModule also checks the global folder and bundled apps
-        super(scriptsFolder(server), List.of(scriptsFolder(server)), false);
+        super(scriptsFolder(server), modulePath(server), false);
         this.server = server;
         init();
     }
@@ -147,6 +149,13 @@ public class CarpetScriptServer extends ScriptServer
     private static Path scriptsFolder(MinecraftServer server)
     {
         return server.getWorldPath(LevelResource.ROOT).resolve("scripts");
+    }
+
+    private static List<Path> modulePath(MinecraftServer server)
+    {
+        // a controller app file, outside of the world, is found in its own folder, with what it imports from there
+        Path controllerAppFolder = LaunchOptions.controllerAppFolder();
+        return controllerAppFolder == null ? List.of(scriptsFolder(server)) : List.of(controllerAppFolder, scriptsFolder(server));
     }
 
     private void init()
@@ -170,6 +179,7 @@ public class CarpetScriptServer extends ScriptServer
             }
         }
         CarpetEventServer.Event.START.onTick(server);
+        ControllerApp.start(this);
     }
 
     @Override
@@ -316,6 +326,10 @@ public class CarpetScriptServer extends ScriptServer
         }
         long start = System.nanoTime();
         name = name.toLowerCase(Locale.ROOT);
+        if (!ControllerApp.mayControl(source, name))
+        {
+            return 0;
+        }
         boolean reload = false;
         if (modules.containsKey(name))
         {
@@ -416,6 +430,10 @@ public class CarpetScriptServer extends ScriptServer
     public boolean removeScriptHost(CommandSourceStack source, String name, boolean notifySource, boolean isRuleApp)
     {
         name = name.toLowerCase(Locale.ROOT);
+        if (!ControllerApp.mayControl(source, name))
+        {
+            return false;
+        }
         if (!modules.containsKey(name) || (!isRuleApp && !unloadableModules.contains(name)))
         {
             if (notifySource)
@@ -449,6 +467,10 @@ public class CarpetScriptServer extends ScriptServer
         try
         {
             name = name.toLowerCase(Locale.ROOT);
+            if (!ControllerApp.mayControl(source, name))
+            {
+                return false;
+            }
             Path folder = server.getWorldPath(LevelResource.ROOT).resolve("scripts/trash");
             if (!Files.exists(folder))
             {
@@ -486,6 +508,7 @@ public class CarpetScriptServer extends ScriptServer
             host.tick();
         }
         token.run();
+        ControllerApp.tick(this);
     }
 
     public void onClose()

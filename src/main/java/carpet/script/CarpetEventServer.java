@@ -16,6 +16,7 @@ import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.Value;
 import carpet.script.value.ValueConversions;
+import carpet.script.utils.ControllerApp;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import java.util.ArrayList;
@@ -1457,6 +1458,10 @@ public class CarpetEventServer
 
     public boolean addEventFromCommand(CommandSourceStack source, String event, String host, String funName)
     {
+        if (!ControllerApp.mayControl(source, host))
+        {
+            return false;
+        }
         Event ev = Event.getEvent(event, scriptServer);
         if (ev == null)
         {
@@ -1513,6 +1518,10 @@ public class CarpetEventServer
             return false;
         }
         Callback.Signature call = Callback.fromString(funName);
+        if (!ControllerApp.mayControl(source, call.host))
+        {
+            return false;
+        }
         ev.handler.removeEventCall(call.host, call.target, call.function);
         // could verified if actually removed
         Carpet.Messenger_message(source, "gi Removed event: " + funName + " from " + event);

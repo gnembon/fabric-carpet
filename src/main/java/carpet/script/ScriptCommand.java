@@ -3,6 +3,7 @@ package carpet.script;
 import carpet.script.external.Carpet;
 import carpet.script.external.Vanilla;
 import carpet.script.utils.AppStoreManager;
+import carpet.script.utils.ControllerApp;
 import carpet.script.exception.CarpetExpressionException;
 import carpet.script.value.FunctionValue;
 import carpet.script.value.NumericValue;
@@ -547,6 +548,10 @@ public class ScriptCommand
     {
         CommandSourceStack source = context.getSource();
         CarpetScriptHost host = getHost(context, source);
+        if (!ControllerApp.mayControl(source, host))
+        {
+            return 0;
+        }
         if (call.startsWith("__"))
         {
             Carpet.Messenger_message(source, "r Hidden functions are only callable in scripts");
@@ -575,6 +580,10 @@ public class ScriptCommand
     {
         CommandSourceStack source = context.getSource();
         CarpetScriptHost host = getHost(context, source);
+        if (!ControllerApp.mayControl(source, host))
+        {
+            return 0;
+        }
         return handleCall(source, host, () -> {
             CarpetExpression ex = new CarpetExpression(host.main, expr, source, new BlockPos(0, 0, 0));
             return ex.scriptRunCommand(host, BlockPos.containing(source.getPosition())).getLeft();
@@ -657,6 +666,10 @@ public class ScriptCommand
     {
         CommandSourceStack source = context.getSource();
         CarpetScriptHost host = getHost(context, source);
+        if (!ControllerApp.mayControl(source, host))
+        {
+            return 0;
+        }
         BoundingBox area = BoundingBox.fromCorners(a, b);
         CarpetExpression cexpr = new CarpetExpression(host.main, expr, source, origin);
         int int_1 = area.getXSpan() * area.getYSpan() * area.getZSpan(); // X Y Z
@@ -709,6 +722,10 @@ public class ScriptCommand
     {
         CommandSourceStack source = context.getSource();
         CarpetScriptHost host = getHost(context, source);
+        if (!ControllerApp.mayControl(source, host))
+        {
+            return 0;
+        }
         BoundingBox area = BoundingBox.fromCorners(a, b);
         CarpetExpression cexpr = new CarpetExpression(host.main, expr, source, origin);
         int int_1 = area.getXSpan() * area.getYSpan() * area.getZSpan();

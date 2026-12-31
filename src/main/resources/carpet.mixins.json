@@ -56,6 +56,7 @@
     "TickRateManager_fakePlayersMixin",
     "ServerGamePacketListenerImpl_coreMixin",
     "MinecraftServer_scarpetMixin",
+    "RegionFileStorage_noSaveMixin",
     "ExperienceOrb_xpNoCooldownMixin",
     "Player_xpNoCooldownMixin",
     "ServerPlayer_actionPackMixin",
@@ -188,6 +189,9 @@
     "CustomPacketPayload_networkStuffMixin",
     "ServerGamePacketListenerimpl_connectionMixin"
 
+  ],
+  "server": [
+    "DedicatedServer_controllerAppMixin"
   ],
   "client": [
     "Minecraft_tickMixin",

@@ -5,6 +5,7 @@ import carpet.utils.CommandHelper;
 import carpet.script.api.Auxiliary;
 import carpet.script.argument.FileArgument;
 import carpet.script.argument.NbtFiles;
+import carpet.script.utils.ControllerApp;
 import carpet.script.argument.FunctionArgument;
 import carpet.script.command.CommandArgument;
 import carpet.script.command.CommandToken;
@@ -1006,6 +1007,12 @@ public class CarpetScriptHost extends ScriptHost
             responsibleHost.saveTimeout = 200;
         }
         return true;
+    }
+
+    @Override
+    public void exitCalled(Value value)
+    {
+        ControllerApp.exitCalled(this, scriptServer().server, value);
     }
 
     @Override

@@ -19,6 +19,8 @@ jobs:
         cache: 'gradle'
     - name: Grant execute permission to gradlew
       run: chmod +x gradlew
+    - name: Accept the Minecraft EULA for the headless scarpet tests
+      run: mkdir -p run/scarpetServer && echo "eula=true" > run/scarpetServer/eula.txt
     - name: Build with Gradle
       run: ./gradlew build
     - uses: actions/upload-artifact@v7

@@ -62,7 +62,9 @@ public class ControlFlow
         });
 
         expression.addContextFunction("exit", -1, (c, t, lv) -> {
-            throw new ExitStatement(c.scriptServer(), lv.isEmpty() ? Value.NULL : lv.get(0));
+            Value value = lv.isEmpty() ? Value.NULL : lv.get(0);
+            c.host.exitCalled(value);
+            throw new ExitStatement(c.scriptServer(), value);
         });
 
         expression.addContextFunction("throw", -1, (c, t, lv) ->

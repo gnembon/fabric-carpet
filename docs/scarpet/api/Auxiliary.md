@@ -639,6 +639,7 @@ In the game, requesting an unknown option throws an error.
   * `app_list` - list of all loaded apps excluding default commandline app
   * `app_scope` - scope of the global variables and function. Available options is `player` and `global`
   * `app_players` - returns a player list that have app run under them. For `global` apps, the list is always empty
+  * `app_controls_server` - `true` if it's the controller app of the server, see [Controller apps](/docs/scarpet/api/Overview.md#controller-apps)
  
 ##### Relevant world related properties
   * `world_name` - name of the world

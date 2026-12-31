@@ -13,7 +13,6 @@ import carpet.script.exception.ExpressionException;
 import carpet.script.exception.InternalExpressionException;
 import carpet.script.value.FunctionValue;
 import carpet.script.value.ListValue;
-import carpet.script.value.NumericValue;
 import carpet.script.value.StringValue;
 import carpet.script.value.StyledTextValue;
 import carpet.script.value.Value;
@@ -408,21 +407,15 @@ public final class ScarpetMain
         }
     }
     /**
-     * Like in Python, exit() ends the run with a status: none or null for success, a number for that status,
-     * and other values are reported as an error
+     * exit() ends the run with a status, see {@link ExitStatement#statusOf(Value)}, reporting error messages
      */
     private int exitStatus(Value value)
     {
-        if (value.isNull())
+        if (ExitStatement.isErrorMessage(value))
         {
-            return SUCCESS;
+            err.println(value.getString());
         }
-        if (value instanceof NumericValue number)
-        {
-            return (int) number.getLong();
-        }
-        err.println(value.getString());
-        return SCRIPT_ERROR;
+        return ExitStatement.statusOf(value);
     }
 
     private void reportError(CommandLine options, Throwable error)

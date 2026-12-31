@@ -24,7 +24,8 @@
     ],
     "server": [
       "carpet.CarpetServer::onGameStarted",
-      "carpet.utils.CarpetRulePrinter"
+      "carpet.utils.CarpetRulePrinter",
+      "carpet.utils.LaunchOptions"
     ]
   },
   "mixins": [

@@ -321,6 +321,10 @@ public class AppStoreManager
 
     public static boolean saveScriptToFile(CommandSourceStack source, String path, String appFileName, String code, boolean useTrash)
     {
+        if (!ControllerApp.mayControl(source, appFileName.replaceFirst("\\.sc$", "")))
+        {
+            return false;
+        }
         Path scriptLocation = source.getServer().getWorldPath(LevelResource.ROOT).resolve("scripts").toAbsolutePath().resolve(appFileName);
         try
         {

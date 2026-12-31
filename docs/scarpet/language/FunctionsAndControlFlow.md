@@ -251,6 +251,9 @@ the program is the whole run of the interpreter, and `expr` sets its exit status
 
 Called in a `task()`, `exit()` only ends that task, with `expr` as its result.
 
+In the controller app of a server (see [Controller apps](/docs/scarpet/api/Overview.md#controller-apps)),
+`exit()` stops the server, and `expr` sets its exit status the same way, with messages going to the server log.
+
 ### `try(expr)` `try(expr, user_catch_expr)` `try(expr, type, catch_expr, type?, catch_expr?, ...)`
 
 `try` evaluates expression, allowing capturing exceptions that would be thrown inside `expr` statement. The exceptions can be

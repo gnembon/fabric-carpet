@@ -8,6 +8,7 @@ global_argument_app = false;
 
 // Keep one entry for every key in CommandArgument.builtIns. Expectations run only inside a test,
 // not while building the commands or suggesting test names without a player.
+// A fourth element, true, marks types whose expectation needs a player: their cases are skipped without one.
 _argument_specs() -> [
     ['advancement', 'minecraft:story/root', _() -> 'story/root'],
     ['anchor', 'eyes', _() -> 'EYES'],
@@ -22,7 +23,7 @@ _argument_specs() -> [
     ['dimension', 'minecraft:overworld', _() -> 'overworld'],
     ['effect', 'minecraft:speed', _() -> 'speed'],
     ['enchantment', 'minecraft:unbreaking', _() -> 'unbreaking'],
-    ['entities', '@s', _() -> [player()]],
+    ['entities', '@s', _() -> [player()], true],
     ['entitytype', 'minecraft:pig', _() -> 'pig'],
     ['float', '-1.25', _() -> -1.25],
     ['floatrange', '-1.5..2.5', _() -> [-1.5, 2.5]],
@@ -37,7 +38,7 @@ _argument_specs() -> [
     ['objective', 'sct_arg_obj', _() -> ['sct_arg_obj', scoreboard_property('sct_arg_obj', 'criterion')]],
     ['particle', 'flame', _() -> 'flame'],
     ['path', 'foo[0].bar', _() -> 'foo[0].bar'],
-    ['players', '@s[type=minecraft:player]', _() -> [query(player(), 'name')]],
+    ['players', '@s[type=minecraft:player]', _() -> [query(player(), 'name')], true],
     ['pos', '10 64 -20', _() -> [10, 64, -20]],
     ['recipe', 'minecraft:oak_planks', _() -> 'oak_planks'],
     ['rotation', '90 30', _() -> [30, 90]],
@@ -149,8 +150,10 @@ argument_tests() -> (
         kind = _:0;
         input = _:1;
         expected = _:2;
-        ['argument ' + kind, _(outer(kind), outer(input), outer(expected)) ->
-            _argument_case(kind, input, expected)]
+        test_case = ['argument ' + kind, _(outer(kind), outer(input), outer(expected)) ->
+            _argument_case(kind, input, expected)];
+        if(length(_) > 3, put(test_case, null, true));
+        test_case
     );
     put(cases, null, ['argument particle namespaced', _() ->
         _argument_check('particle', 'minecraft:flame', 'flame')

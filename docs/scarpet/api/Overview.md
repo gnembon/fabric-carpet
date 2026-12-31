@@ -375,6 +375,47 @@ Here is a list of built-in types, with their return value formats, as well as a 
   * `'location'` - triple of x, y and z coordinates, optionally centered on the block if 
   interger coordinates are provided and `'block_centered'` optional modifier is `true`.   
 
+## Controller apps
+
+A dedicated server can have a controller app: an app that controls how long the server runs, from its start until
+the app is done, e.g. to test apps without anyone playing. It's set, with other options, after a `--` at the end of the
+server's launch arguments, so that the game doesn't reject them:
+
+<pre>
+java -jar &lt;server jar&gt; --nogui -- -carpetControllerApp &lt;app&gt; -carpetNoSave
+</pre>
+
+ * `-carpetControllerApp <app>` - the controller app, loaded when the world is ready, by its name, like `/script load`,
+ or by the path of its `.sc` file anywhere, whose folder is then also searched for what it imports. It loads as a global app, unless
+ its `__config()` makes it a player app, and players can join the server as usual. The server keeps running, also
+ without players, until:
+   * the app calls `exit()`, outside of a `task()`, from any of its code, like events or scheduled calls. The value
+   passed to it sets the exit status of the server process, see [`exit(expr?)`](/docs/scarpet/language/FunctionsAndControlFlow.md#exitexpr),
+   * the app is unloaded in any way, with exit status `0`,
+   * the server is stopped otherwise, like with the `stop` command, with exit status `0`.
+   
+   If the app fails to load, the server fails to start, or it crashes, the exit status is `1`.
+
+   The app can tell it's the controller app with `system_info('app_controls_server')`. Commands it runs with `run()` from code
+   the server itself runs, like its top level code, the calls it schedules from there, or events of the server like
+   `__on_tick`, have the server's full permissions. From code that players trigger, like their events or the app's
+   commands, they have the permissions commands of all apps have, set with the `commandScriptACE` carpet rule,
+   or the player's own permissions, if higher. Since code in the controller app can run with the server's full
+   permissions, running, changing or ending it takes them too: `/script in <app> run`, `invoke`, `scan`, `fill` and
+   `outline` in it, `/script load`, `unload` and `remove` of it, `/script event` with its functions, and
+   `/script download` of an app with its name need the owner permission level, like stopping the server, while the
+   `commandScriptACE` rule still decides that for other apps.
+ * `-carpetNoSave` - doesn't save chunks, entities or points of interest of the world, so it starts over from its
+ `level.dat` the next time, like with the game's own `MC_DEBUG_DONT_SAVE_WORLD` debug option. On a server that
+ players play on, everything they change in the world is lost when it restarts, while their own data, like their
+ inventories, is still saved.
+
+The world, its seed or type, is set up in `server.properties` as usual. In a carpet development environment,
+`./gradlew runScarpetServer -PscarpetApp=<app>` runs a server with that controller app and `-carpetNoSave`, in `run/scarpetServer`, where
+the Minecraft EULA needs to be accepted once. For instance, with `-PscarpetApp=tests` the built-in `tests` app,
+as the controller app, runs its tests that don't need a player, and exits with status `0` if they all pass.
+`./gradlew testScarpetServer`, part of `./gradlew check`, runs them that way in a new world each time.
+
 ## Dimension warning
 
 One note, which is important is that most of the calls for entities and blocks would refer to the current 
