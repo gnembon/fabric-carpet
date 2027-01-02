@@ -163,8 +163,8 @@
   "carpet.rule.smoothClientAnimations.extra.0": "仅在单人游戏中生效，并且会降低客户端运行速度",
   
   "carpet.rule.stackableShulkerBoxes.name": "潜影盒堆叠",
-  "carpet.rule.stackableShulkerBoxes.desc": "空潜影盒仍在地上时将自动堆叠，直至堆叠为1组",
-  "carpet.rule.stackableShulkerBoxes.extra.0": "在物品GUI中，请使用Shift+单击以移动整组潜影盒",
+  "carpet.rule.stackableShulkerBoxes.desc": "空潜影盒扔到地上后可以自动堆叠",
+  "carpet.rule.stackableShulkerBoxes.extra.0": "在物品栏中也可以堆叠",
   
   "carpet.rule.summonNaturalLightning.name": "召唤闪电自然化",
   "carpet.rule.summonNaturalLightning.desc": "召唤的闪电将拥有所有自然生成闪电拥有的特性",
